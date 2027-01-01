@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="AI Coordinator Account, Group chat/,  macOS, Windows, Android, iOS. "
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="AI Coordinator · AI Account" />
+    <meta
+      property="og:description"
+      content="Account,  AI Group chat, Built-in Brain/Remote PC,  MCP , Built-in sing-box ProxiesSync. "
+    />
+    <meta property="og:image" content="./assets/app-logo.svg" />
+    <meta name="theme-color" content="#eaf1fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#070d1a" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="favicon.ico" sizes="any" />
+<link rel="icon" type="image/svg+xml" href="assets/app-logo.svg" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <title>AI Coordinator · AI Account</title>
+  </head>
+  <body>
+    <div class="ambient-scene" aria-hidden="true">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+      <div class="grain-layer"></div>
+    </div>
+
+    <a class="skip-link" href="#main" data-i18n="skip"></a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <div class="header-glass glass-panel">
+          <a class="brand" href="./" aria-label="AI Coordinator">
+            <img src="./assets/app-logo.svg" width="32" height="32" alt="" />
+            <span class="brand-name" data-i18n="brand">AI Coordinator</span>
+            <span class="version-pill mono" id="release-version">v0.7.0</span>
+          </a>
+
+          <nav class="site-nav" aria-label="Main navigation">
+            <a href="#showcase" data-i18n="nav_showcase"></a>
+            <a href="#capabilities" data-i18n="nav_capabilities"></a>
+            <a href="./guide.html" data-i18n="nav_guide"></a>
+            <a href="#security" data-i18n="nav_security"></a>
+            <a href="#download" data-i18n="nav_download"></a>
+            <a href="#faq" data-i18n="nav_faq">G</a>
+          </nav>
+
+          <div class="header-actions">
+            <button
+              class="icon-pill"
+              id="lang-toggle"
+              type="button"
+              aria-label="Switch"
+              title=" / English"
+            >
+              EN
+            </button>
+            <button
+              class="icon-pill"
+              id="theme-toggle"
+              type="button"
+              aria-label="SwitchLightDarkTheme"
+              title="SwitchTheme"
+            >
+              <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+              <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            </button>
+            <a
+              class="icon-pill x-nav-pill"
+              href="#"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="X ()"
+              title="X · "
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+              </svg>
+            </a>
+            <a
+              class="github-pill"
+              href="#"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+                <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+              </svg>
+              <span>GitHub</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap hero-grid">
+          <div class="hero-copy reveal">
+            <div class="eyebrow-pill glass-chip">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span data-i18n="hero_badge">Tauri 2  · Apache-2.0 </span>
+            </div>
+
+            <h1 id="hero-title">
+              <span data-i18n="hero_title_1">, G</span>
+              <span class="gradient-ink" data-i18n="hero_title_2">. </span>
+            </h1>
+
+            <p class="hero-description" data-i18n="hero_desc">
+               AI Accounts, Smart switch;  AI Group chat, Built-in Brain, /Remote PC,  MCP Sync. 
+            </p>
+
+            <div class="hero-actions">
+              <a class="btn btn-primary" id="hero-download-btn" href="#download">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span id="hero-download-label" data-i18n="hero_cta_primary">AI Coordinator</span>
+              </a>
+              <a class="btn btn-glass" href="./guide.html" data-i18n="hero_cta_guide"></a>
+              <a
+                class="btn btn-ghost"
+                href="#"
+                target="_blank"
+                rel="noreferrer"
+                data-i18n="hero_cta_source"
+              >
+                 →
+              </a>
+            </div>
+
+            <ul class="hero-metrics" aria-label="">
+              <li class="glass-chip">
+                <strong>4 </strong>
+                <span data-i18n="metric_platforms">macOS · Win · </span>
+              </li>
+              <li class="glass-chip">
+                <strong>10 </strong>
+                <span data-i18n="metric_tools"> / Remote PC</span>
+              </li>
+              <li class="glass-chip">
+                <strong>AES-256</strong>
+                <span data-i18n="metric_crypto">Sync</span>
+              </li>
+            </ul>
+
+            <div class="hero-social" aria-label="Social">
+              <a class="social-pill social-pill-x glass-chip" href="#" target="_blank" rel="noreferrer">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                </svg>
+                <span class="mono"></span>
+              </a>
+              <a class="social-pill glass-chip" href="#" target="_blank" rel="noreferrer">
+                <span>Telegram</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <a class="social-pill glass-chip" href="#faq">
+                <span data-i18n="hero_social_group">QQ / WeChat community</span>
+                <span aria-hidden="true">↓</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="hero-stage reveal" style="--delay: 100ms">
+            <div class="stage-backdrop-card" aria-hidden="true"></div>
+            <figure class="glass-window">
+              <figcaption class="window-chrome">
+                <span class="traffic-lights" aria-hidden="true">
+                  <i></i><i></i><i></i>
+                </span>
+                <span class="window-brand">
+                  <img src="./assets/app-logo.svg" width="16" height="16" alt="" />
+                  <span data-i18n="brand">AI Coordinator</span>
+                </span>
+                <span class="window-tag" data-i18n="hero_window_tag">Multi-AI group chats</span>
+              </figcaption>
+              <img
+                class="window-img"
+                src="assets/app-logo.svg"
+                width="2480"
+                height="1600"
+                alt="AiCoordinatorMulti-AI group chats"
+                fetchpriority="high"
+              />
+            </figure>
+
+            <div class="float-badge float-top glass-panel" aria-hidden="true">
+              <span class="badge-icon">⚡</span>
+              <div>
+                <strong data-i18n="float_1_title">Direct Protocol</strong>
+                <small data-i18n="float_1_desc">LightDirect ·  WebView</small>
+              </div>
+            </div>
+
+            <div class="float-badge float-bottom glass-panel" aria-hidden="true">
+              <span class="badge-icon">🖥️</span>
+              <div>
+                <strong data-i18n="float_2_title"> / Computer Use</strong>
+                <small class="mono">Cmd/Ctrl+Shift+Esc</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="services-section" aria-labelledby="services-title">
+        <div class="wrap">
+          <div class="services-bar glass-panel reveal">
+            <h2 id="services-title" data-i18n="services_title">Built-in</h2>
+            <ul class="service-pills">
+              <li><img src="./assets/muse.png" width="20" height="20" alt="" /><span>Muse · Meta</span></li>
+              <li><img src="./assets/hark.svg" width="20" height="20" alt="" /><span>Hark</span></li>
+              <li><img src="./assets/cue.png" width="20" height="20" alt="" /><span>Cue · Manus</span></li>
+              <li><img src="./assets/xiaodou.png" width="20" height="20" alt="" /><span>Xiaodou · Doubao</span></li>
+              <li><img src="./assets/dot.png" width="20" height="20" alt="" /><span>ChatGPT · Dot</span></li>
+              <li class="pill-text"><span class="dot-tag"></span><span>Instinct</span></li>
+              <li class="pill-text"><span class="dot-tag"></span><span>Grok Bot</span></li>
+              <li class="pill-text"><span class="dot-tag accent"></span><span data-i18n="service_ext">Built-in Brain / API / CLI / Custom sites</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section showcase-section" id="showcase" aria-labelledby="showcase-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <p class="kicker" data-i18n="showcase_kicker"> · Preview</p>
+            <h2 id="showcase-title" data-i18n="showcase_title">Sign-in, , Group chat, </h2>
+          </div>
+
+          <div class="showcase-shell glass-panel reveal" style="--delay: 80ms">
+            <div class="segmented-tabs" role="tablist" aria-label="Preview" data-tab-group="showcase">
+              <div class="tab-slider" id="showcase-slider" aria-hidden="true"></div>
+              <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="group" data-i18n="tab_group"> AI Group chat</button>
+              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="overview" data-i18n="tab_overview">AccountOverview</button>
+              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="proxy" data-i18n="tab_proxy">Proxies</button>
+              <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="roles" data-i18n="tab_roles">Cue Role</button>
+            </div>
+
+            <div class="showcase-stage">
+              <div class="showcase-info">
+                <span class="showcase-tag mono" id="showcase-badge">GROUP ORCHESTRATION</span>
+                <h3 id="showcase-heading" data-i18n="sc_group_title"> AI G, </h3>
+                <p id="showcase-copy" data-i18n="sc_group_desc">
+                  Parallel, Review, A2A RelayCommander Dispatch(1–3 )Mode.  @Members, @, @, Web, Direct Protocol, Built-in Brain API/CLI,  PDF Preview. 
+                </p>
+                <ul class="showcase-points" id="showcase-points">
+                  <li data-i18n="sc_group_p1">AutoAccount, FailedAutoSwitch</li>
+                  <li data-i18n="sc_group_p2">Shared context, (Skills), This roundNew topic</li>
+                  <li data-i18n="sc_group_p3">CustomGroup chatList, Attachment</li>
+                </ul>
+              </div>
+
+              <figure class="showcase-frame">
+                <img
+                  id="showcase-image"
+                  src="assets/app-logo.svg"
+                  width="2480"
+                  height="1600"
+                  alt=" AI Group chatPreview"
+                  loading="lazy"
+                />
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section capabilities-section" id="capabilities" aria-labelledby="cap-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <p class="kicker" data-i18n="cap_kicker">v0.7.0 </p>
+            <h2 id="cap-title" data-i18n="cap_title">, </h2>
+          </div>
+
+          <div class="bento-grid">
+            <article class="bento-card bento-wide glass-panel sheen-card reveal">
+              <div class="card-top">
+                <span class="card-badge" data-i18n="b1_badge">Built-in Brain & Computer Use</span>
+                <span class="mono card-meta">10 Tools · Local & Remote</span>
+              </div>
+              <h3 data-i18n="b1_title">Remote PC</h3>
+              <p data-i18n="b1_desc">
+                Configure Magpie / OpenAI / OpenRouter / Gemini / DeepSeek / Ollama Built-in Brain,  Muse / Hark / Cue Automation. SyncEnd-to-end encryptionComputer Use. 
+              </p>
+              <div class="chip-cloud">
+                <span class="mini-glass mono">desktop_ui_tree</span>
+                <span class="mini-glass mono">desktop_screenshot</span>
+                <span class="mini-glass mono">desktop_mouse / keyboard</span>
+                <span class="mini-glass mono">desktop_shell</span>
+                <span class="mini-glass mono">desktop_file</span>
+                <span class="mini-glass mono">desktop_send_file</span>
+              </div>
+            </article>
+
+            <article class="bento-card bento-narrow glass-panel sheen-card reveal" style="--delay: 80ms">
+              <div class="card-top">
+                <span class="card-badge" data-i18n="b2_badge"> MCP </span>
+                <span class="mono card-meta">JSON-RPC 2.0</span>
+              </div>
+              <h3 data-i18n="b2_title"> Claude Code  MCP</h3>
+              <p data-i18n="b2_desc">
+                 127.0.0.1  Bearer Token Auth HTTP MCP Server, CopyConfigure;  Stdio / HTTP  Playwright,  MCP . 
+              </p>
+              <div class="code-pill mono">http://127.0.0.1:PORT/mcp</div>
+            </article>
+
+            <article class="bento-card bento-narrow glass-panel sheen-card reveal">
+              <div class="card-top">
+                <span class="card-badge" data-i18n="b3_badge">Proxies</span>
+                <span class="mono card-meta">Embedded sing-box</span>
+              </div>
+              <h3 data-i18n="b3_title">ProxiesRotate IP</h3>
+              <p data-i18n="b3_desc">
+                 iOS / Android Built-in sing-box,  Clash/Base64 , IPv6,  TUN, Resin {account}/{session}/{rand} Rotate IP . 
+              </p>
+              <div class="chip-cloud">
+                <span class="mini-glass">HTTP / HTTPS / SOCKS5</span>
+                <span class="mini-glass">IPv6</span>
+                <span class="mini-glass" data-i18n="b3_chip">Rotate IP</span>
+              </div>
+            </article>
+
+            <article class="bento-card bento-wide glass-panel sheen-card reveal" style="--delay: 80ms">
+              <div class="card-top">
+                <span class="card-badge" data-i18n="b4_badge"> & Sync</span>
+                <span class="mono card-meta">WebSocket · WebDAV · IM</span>
+              </div>
+              <h3 data-i18n="b4_title">, Sync</h3>
+              <p data-i18n="b4_desc">
+                Built-in Chrome / Edge (AutoUpdateWebAutomation); WeChat iLink  QQ Bot; , Docker / Cloudflare Workers Sync, WebDAV  AI  Markdown Global Notebook. 
+              </p>
+              <div class="chip-cloud">
+                <span class="mini-glass" data-i18n="b4_c1">Chrome / Edge </span>
+                <span class="mini-glass" data-i18n="b4_c2">WeChat iLink / QQ Bot</span>
+                <span class="mini-glass" data-i18n="b4_c3">Docker / CF Workers Sync</span>
+                <span class="mini-glass" data-i18n="b4_c4">AI Global Notebook</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section guide-hub-section" id="guide" aria-labelledby="guide-title">
+        <div class="wrap">
+          <div class="guide-hub-head reveal">
+            <div class="section-head" style="margin-bottom: 0">
+              <p class="kicker" data-i18n="guide_kicker"></p>
+              <h2 id="guide-title" data-i18n="guide_title">6  × 18 </h2>
+            </div>
+            <a class="btn btn-primary" href="./guide.html" data-i18n="guide_open_page">Open →</a>
+          </div>
+
+          <div class="guide-hub-grid reveal" style="--delay: 80ms">
+            <a class="guide-hub-card glass-panel" href="./guide.html#accounts">
+              <div class="hub-card-top">
+                <span class="step-num mono">01</span>
+                <span class="hub-arrow" aria-hidden="true">↗</span>
+              </div>
+              <h3 data-i18n="gt_accounts">Account Sign-In Cookie</h3>
+              <p data-i18n="hub_c1_desc">, ChatGPT Dot OAuth / XiaodouDirect,  Import CookieGeneralSettings. </p>
+            </a>
+
+            <a class="guide-hub-card glass-panel" href="./guide.html#group">
+              <div class="hub-card-top">
+                <span class="step-num mono">02</span>
+                <span class="hub-arrow" aria-hidden="true">↗</span>
+              </div>
+              <h3 data-i18n="gt_group"> AI Group chat Cue Role</h3>
+              <p data-i18n="hub_c2_desc">Parallel / Review / A2A / Commander 4 , @Auto,  PDF  Cue Role. </p>
+            </a>
+
+            <a class="guide-hub-card glass-panel" href="./guide.html#proxy">
+              <div class="hub-card-top">
+                <span class="step-num mono">03</span>
+                <span class="hub-arrow" aria-hidden="true">↗</span>
+              </div>
+              <h3 data-i18n="gt_proxy">Proxies IP</h3>
+              <p data-i18n="hub_c3_desc">Built-in sing-box , , Resin Rotate IP  Clash Verge . </p>
+            </a>
+
+            <a class="guide-hub-card glass-panel" href="./guide.html#sync">
+              <div class="hub-card-top">
+                <span class="step-num mono">04</span>
+                <span class="hub-arrow" aria-hidden="true">↗</span>
+              </div>
+              <h3 data-i18n="gt_sync">Sync</h3>
+              <p data-i18n="hub_c4_desc">, CF , Docker / CF Sync, WebDAV  .maam . </p>
+            </a>
+
+            <a class="guide-hub-card glass-panel" href="./guide.html#brain">
+              <div class="hub-card-top">
+                <span class="step-num mono">05</span>
+                <span class="hub-arrow" aria-hidden="true">↗</span>
+              </div>
+              <h3 data-i18n="gt_brain">Brain · Computer Use · MCP</h3>
+              <p data-i18n="hub_c5_desc">6 Model, 10 , Computer Use,  MCP Configure. </p>
+            </a>
+
+            <a class="guide-hub-card glass-panel" href="./guide.html#ecosystem">
+              <div class="hub-card-top">
+                <span class="step-num mono">06</span>
+                <span class="hub-arrow" aria-hidden="true">↗</span>
+              </div>
+              <h3 data-i18n="gt_ecosystem"> ·  · Note</h3>
+              <p data-i18n="hub_c6_desc">Chrome / Edge Update, WeChat iLink / QQ Bot, AI Global Notebook. </p>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section security-section" id="security" aria-labelledby="security-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <p class="kicker" data-i18n="sec_kicker"></p>
+            <h2 id="security-title" data-i18n="sec_title">Account, </h2>
+          </div>
+
+          <div class="trust-grid">
+            <article class="trust-card glass-panel reveal">
+              <div class="trust-num mono">01</div>
+              <h3 data-i18n="sec_1_t"></h3>
+              <p data-i18n="sec_1_d">macOS / iOS  UUID WKWebsiteDataStore, Windows  WebView2 , Android  MULTI_PROFILE,  Cookie . </p>
+            </article>
+
+            <article class="trust-card glass-panel reveal" style="--delay: 70ms">
+              <div class="trust-num mono">02</div>
+              <h3 data-i18n="sec_2_t"> AES-256-GCM</h3>
+              <p data-i18n="sec_2_d">, Self-Hosted SyncEnd-to-end encryption, , . </p>
+            </article>
+
+            <article class="trust-card glass-panel reveal" style="--delay: 140ms">
+              <div class="trust-num mono">03</div>
+              <h3 data-i18n="sec_3_t"></h3>
+              <p data-i18n="sec_3_d">BrowserAutomationBuilt-in,  Shell, , DeleteActions,  Cmd/Ctrl+Shift+Esc . </p>
+            </article>
+
+            <article class="trust-card glass-panel reveal" style="--delay: 210ms">
+              <div class="trust-num mono">04</div>
+              <h3 data-i18n="sec_4_t"></h3>
+              <p data-i18n="sec_4_d"> Apache-2.0 All, GitHub Actions , Update SHA-256 . </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section download-section" id="download" aria-labelledby="download-title">
+        <div class="wrap">
+          <div class="download-vault glass-panel reveal">
+            <div class="download-head">
+              <div>
+                <p class="kicker" data-i18n="dl_kicker"></p>
+                <h2 id="download-title" data-i18n="dl_title">AiCoordinatorAll platforms</h2>
+                <p class="download-sub" data-i18n="dl_sub">AccountSign-in, Auto. </p>
+              </div>
+              <div class="download-links">
+                <a
+                  class="btn btn-glass"
+                  href="#"
+                  target="_blank"
+                  rel="noreferrer"
+                  data-i18n="dl_releases"
+                >
+                  All →
+                </a>
+              </div>
+            </div>
+
+            <ul class="download-grid">
+              <li class="dl-card glass-subcard" data-os="macos">
+                <div class="dl-card-top">
+                  <span class="dl-ext mono">DMG</span>
+                  <span class="dl-rec-badge" data-i18n="dl_rec"></span>
+                </div>
+                <h3>macOS</h3>
+                <p data-i18n="dl_macos_req">macOS 14+ · Apple Silicon & Intel </p>
+                <a
+                  class="btn btn-primary dl-btn"
+                  href="#"
+                  data-i18n="dl_macos_btn"
+                >
+                   DMG
+                </a>
+              </li>
+
+              <li class="dl-card glass-subcard" data-os="windows">
+                <div class="dl-card-top">
+                  <span class="dl-ext mono">EXE</span>
+                  <span class="dl-rec-badge" data-i18n="dl_rec"></span>
+                </div>
+                <h3>Windows</h3>
+                <p data-i18n="dl_win_req">Windows 10 / 11 · x64 </p>
+                <a
+                  class="btn btn-primary dl-btn"
+                  href="#"
+                  data-i18n="dl_win_btn"
+                >
+                  
+                </a>
+              </li>
+
+              <li class="dl-card glass-subcard" data-os="android">
+                <div class="dl-card-top">
+                  <span class="dl-ext mono">APK</span>
+                  <span class="dl-rec-badge" data-i18n="dl_rec"></span>
+                </div>
+                <h3>Android</h3>
+                <p data-i18n="dl_android_req">Android 7.0+ ·  ABI(Built-in sing-box)</p>
+                <a
+                  class="btn btn-primary dl-btn"
+                  href="#"
+                  data-i18n="dl_android_btn"
+                >
+                   APK
+                </a>
+              </li>
+
+              <li class="dl-card glass-subcard" data-os="ios">
+                <div class="dl-card-top">
+                  <span class="dl-ext mono">IPA</span>
+                  <span class="dl-rec-badge" data-i18n="dl_rec"></span>
+                </div>
+                <h3>iOS</h3>
+                <p data-i18n="dl_ios_req">iOS 17+ ·  IPA(, Built-in sing-box)</p>
+                <a
+                  class="btn btn-primary dl-btn"
+                  href="#"
+                  data-i18n="dl_ios_btn"
+                >
+                   IPA
+                </a>
+              </li>
+            </ul>
+
+            <div class="ext-bar glass-subcard">
+              <div class="ext-info">
+                <span class="dl-ext mono">ZIP</span>
+                <div>
+                  <strong data-i18n="dl_ext_title">Chrome / Edge Browser</strong>
+                  <p data-i18n="dl_ext_desc">AccountWebAutomation, Prepare & Open Extension FolderAutoUpdate. </p>
+                </div>
+              </div>
+              <div class="ext-actions">
+                <a
+                  class="btn btn-glass"
+                  href="#"
+                  data-i18n="dl_ext_btn"
+                >
+                   ZIP
+                </a>
+                <a
+                  class="btn btn-glass"
+                  href="https://deploy.workers.cloudflare.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                  data-i18n="dl_cf_btn"
+                >
+                   CF Sync
+                </a>
+              </div>
+            </div>
+
+            <div class="install-tips">
+              <details class="tip-item glass-subcard">
+                <summary data-i18n="tip_mac_q">macOS ''''? </summary>
+                <div class="tip-body">
+                  <p data-i18n="tip_mac_a">'AI Coordinator.app' /Applications .  Apple , RemoveNormalOpen: </p>
+                  <div class="copy-cmd">
+                    <code class="mono" id="mac-xattr-cmd">xattr -rd com.apple.quarantine '/Applications/AI Coordinator.app'</code>
+                    <button class="copy-btn" type="button" data-copy-target="mac-xattr-cmd" data-i18n="copy">Copy</button>
+                  </div>
+                </div>
+              </details>
+
+              <details class="tip-item glass-subcard">
+                <summary data-i18n="tip_win_q">Windows SmartScreen  iOS </summary>
+                <div class="tip-body">
+                  <p data-i18n="tip_win_a">Windows  SmartScreen ' → '( WebView2 , Win11 ); iOS  Sideloadly / SideStore / AltStore 'Settings →  → VPN Manage'. </p>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section community-faq-section" id="faq" aria-labelledby="faq-section-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <p class="kicker" data-i18n="faq_kicker">G</p>
+            <h2 id="faq-section-title" data-i18n="faq_title">Community</h2>
+          </div>
+
+          <div class="community-faq-grid">
+            <div class="faq-col reveal">
+              <div class="faq-stack">
+                <details class="faq-item glass-panel" open>
+                  <summary data-i18n="faq_1_q">AiCoordinatorAccount? ? </summary>
+                  <p data-i18n="faq_1_a">AI Coordinator(Apache-2.0), AiCoordinatorSign In AI AccountConfigure API Key, . </p>
+                </details>
+
+                <details class="faq-item glass-panel">
+                  <summary data-i18n="faq_2_q">Configure'Built-in Brain'? </summary>
+                  <p data-i18n="faq_2_a">. Desktop Control, Muse, Hark, Cue /Web AI Assistant, ConfigureModel API. </p>
+                </details>
+
+                <details class="faq-item glass-panel">
+                  <summary data-i18n="faq_3_q">AccountDedicated proxy? </summary>
+                  <p data-i18n="faq_3_a">. iOS  Android Built-in sing-box , , AccountConfigure HTTP / HTTPS / SOCKS5 . </p>
+                </details>
+
+                <details class="faq-item glass-panel">
+                  <summary data-i18n="faq_4_q">Sync? </summary>
+                  <p data-i18n="faq_4_a"> Docker  ghcr.io/operations-t/ai-coordinator-sync-server:latest,  Cloudflare Workers;  WebDAV. </p>
+                </details>
+
+                <details class="faq-item glass-panel">
+                  <summary data-i18n="faq_5_q"> Bug ? </summary>
+                  <p data-i18n="faq_5_a">Community,  GitHub Issues , . </p>
+                </details>
+              </div>
+            </div>
+
+            <aside class="community-col reveal" style="--delay: 80ms" aria-labelledby="community-title">
+              <div class="community-card glass-panel">
+                <div class="community-card-head">
+                  <h3 id="community-title" data-i18n="comm_title">Community</h3>
+                  <span class="community-pill mono">Open Source</span>
+                </div>
+                <p class="community-desc" data-i18n="comm_desc"> ·  · Account</p>
+
+                <a class="x-spotlight" href="#" target="_blank" rel="noreferrer">
+                  <span class="x-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                    </svg>
+                  </span>
+                  <span class="x-meta">
+                    <strong>X · <span class="mono"></span></strong>
+                    <small data-i18n="comm_x_desc">, </small>
+                  </span>
+                  <span class="x-arrow" aria-hidden="true">↗</span>
+                </a>
+
+                <div class="group-rows">
+                  <div class="group-row glass-subcard">
+                    <div class="group-row-info">
+                      <strong data-i18n="comm_qq2">QQ group 2</strong>
+                      <button class="qq-copy mono" type="button" data-copy-text="1130656944" title="Copy group ID">
+                        1130656944
+                      </button>
+                    </div>
+                    <button class="qr-toggle-btn" type="button" data-qr-toggle="qq2" aria-expanded="false" data-i18n="comm_show_qr">
+                      
+                    </button>
+                  </div>
+
+                  <div class="group-row glass-subcard">
+                    <div class="group-row-info">
+                      <strong data-i18n="comm_wechat2">WeChat group 2</strong>
+                      <small data-i18n="comm_wechat2_tip">2G</small>
+                    </div>
+                    <button class="qr-toggle-btn" type="button" data-qr-toggle="wechat2" aria-expanded="false" data-i18n="comm_show_qr">
+                      
+                    </button>
+                  </div>
+
+                  <div class="group-row glass-subcard">
+                    <div class="group-row-info">
+                      <strong data-i18n="comm_qq">QQ group 1</strong>
+                      <button class="qq-copy mono" type="button" data-copy-text="1134249277" title="Copy group ID">
+                        1134249277
+                      </button>
+                    </div>
+                    <button class="qr-toggle-btn" type="button" data-qr-toggle="qq" aria-expanded="false" data-i18n="comm_show_qr">
+                      
+                    </button>
+                  </div>
+
+                  <div class="group-row glass-subcard">
+                    <div class="group-row-info">
+                      <strong data-i18n="comm_wechat">WeChat group 1</strong>
+                      <small data-i18n="comm_wechat_tip">G</small>
+                    </div>
+                    <button class="qr-toggle-btn" type="button" data-qr-toggle="wechat" aria-expanded="false" data-i18n="comm_show_qr">
+                      
+                    </button>
+                  </div>
+                </div>
+
+                <div class="qr-drawer glass-subcard" id="qr-drawer" hidden>
+                  <div class="qr-drawer-head">
+                    <strong id="qr-drawer-title"></strong>
+                    <button class="qr-close-btn" id="qr-drawer-close" type="button" aria-label="Close">×</button>
+                  </div>
+                  <img id="qr-drawer-img" src="" width="200" height="200" alt="" />
+                </div>
+
+                <div class="community-links">
+                  <a class="btn btn-glass" href="#" target="_blank" rel="noreferrer">Telegram</a>
+                  <a class="btn btn-glass" href="#" target="_blank" rel="noreferrer">Discussions</a>
+                  <a class="btn btn-glass" href="https://linux.do/" target="_blank" rel="noreferrer">LINUX DO</a>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-glass glass-panel">
+          <a class="brand" href="./" aria-label="AI Coordinator">
+            <img src="./assets/app-logo.svg" width="26" height="26" alt="" />
+            <span class="brand-name" data-i18n="brand">AI Coordinator</span>
+            <span class="footer-sub" data-i18n="footer_sub">Multi-Agent Account Manager</span>
+          </a>
+
+          <nav aria-label="">
+            <a href="#" target="_blank" rel="noreferrer">GitHub</a>
+            <a href="#" target="_blank" rel="noreferrer">X</a>
+            <a href="#" target="_blank" rel="noreferrer" data-i18n="footer_releases"></a>
+            <a href="#" target="_blank" rel="noreferrer" data-i18n="footer_issues"></a>
+            <a href="#" target="_blank" rel="noreferrer">Apache-2.0</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>
