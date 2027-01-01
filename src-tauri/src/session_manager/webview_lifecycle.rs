@@ -3251,14 +3251,17 @@ impl SessionManager {
 
   #[cfg(mobile)]
   pub(super) fn build_mobile_session_init_script(timezone: Option<&str>, auto_approve: bool) -> Option<String> {
-    let flag = if auto_approve { "true" } else { "false" };
-    let approve_js = format!(
-      "(() => {{\n  if (window !== window.top) return;\n  window.__maamAutoApprove = {flag};\n{WEBVIEW_AUTO_APPROVE_WATCHER_JS}\n  if (window.__maamAutoApprove === true && typeof window.__maamScanAutoApprove === 'function') {{\n    window.__maamScanAutoApprove();\n  }}\n}})();"
-    );
-    match timezone.map(platform::build_timezone_override_init_js) {
-      Some(tz_js) if !tz_js.trim().is_empty() => Some(format!("{tz_js}\n{approve_js}")),
-      _ => Some(approve_js),
+    let timezone_js = timezone.map(platform::build_timezone_override_init_js).filter(|js| !js.trim().is_empty());
+    if !auto_approve {
+      return timezone_js;
     }
+    let approve_js = format!(
+      "(() => {{\n  if (window !== window.top) return;\n  window.__maamAutoApprove = true;\n{WEBVIEW_AUTO_APPROVE_WATCHER_JS}\n  if (window.__maamAutoApprove === true && typeof window.__maamScanAutoApprove === 'function') {{\n    window.__maamScanAutoApprove();\n  }}\n}})();"
+    );
+    Some(match timezone_js {
+      Some(tz_js) => format!("{tz_js}\n{approve_js}"),
+      None => approve_js,
+    })
   }
 
   #[cfg(mobile)]

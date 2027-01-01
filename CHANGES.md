@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Group chat on Android now works with accounts that only have a website
+  (ChatGPT, DeepSeek, Claude, Grok and others). The app opens the account's
+  page out of sight, in that account's own profile and with its own proxy,
+  sends the question, reads the answer and closes the page. At most two such
+  pages are open at once (`group_page.rs`, `BackgroundPages.kt`).
+- Fixed on computers too: the scripts that send a question to an account's
+  page and read the answer had broken characters in them and did nothing.
+  They are written anew, including attaching files, and a test checks that
+  every one of them is valid.
+- The instructions sent to the AIs in a group (roles, review, relay,
+  commander, notebook) are complete sentences again.
+- Error messages in the group chat say what happened and what to do, in
+  English and Bengali. In a review, a step whose turn has not come shows
+  "Waiting" instead of "Blocked", and the round goes on by itself once the
+  failed answer arrives after Retry.
+- Fixed: an account's own time zone is used on Android.
+
+## 0.9.8
+
 - New design: nuclear and space together. On the Hub the current account is a
   reactor core of gold fuel cells and the other accounts circle it like
   planets; the ring around each one shows the quota it has left. Behind the

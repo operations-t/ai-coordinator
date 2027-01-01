@@ -116,6 +116,28 @@ class EvalJsArgs {
 }
 
 @InvokeArg
+class OpenBackgroundPageArgs {
+    var id: Long = 0L
+    var providerId: String = ""
+    var uuid: String = ""
+    var url: String = ""
+    var allowedHosts: Array<String> = emptyArray()
+    var proxyUrl: String? = null
+    var startScript: String = ""
+}
+
+@InvokeArg
+class RunInBackgroundPageArgs {
+    var id: Long = 0L
+    var script: String = ""
+}
+
+@InvokeArg
+class CloseBackgroundPageArgs {
+    var id: Long = 0L
+}
+
+@InvokeArg
 class UpdateTitleArgs {
     var switchSeq: Long = 0L
     var title: String = ""
@@ -399,6 +421,49 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /** Opens an account's site out of sight, to fetch a group chat answer. */
+    @Command
+    fun openBackgroundPage(invoke: Invoke) {
+        val args = invoke.parseArgs(OpenBackgroundPageArgs::class.java)
+        val request = BackgroundPages.Request(
+            id = args.id,
+            providerId = args.providerId,
+            uuid = args.uuid,
+            url = args.url,
+            allowedHosts = args.allowedHosts.toList(),
+            proxyRule = WebViewProxy.ruleOf(args.proxyUrl),
+            startScript = args.startScript,
+        )
+        activity.runOnUiThread {
+            BackgroundPages.open(activity, request) { error ->
+                if (error == null) invoke.resolve(JSObject()) else invoke.reject(error)
+            }
+        }
+    }
+
+    @Command
+    fun runInBackgroundPage(invoke: Invoke) {
+        val args = invoke.parseArgs(RunInBackgroundPageArgs::class.java)
+        activity.runOnUiThread {
+            BackgroundPages.run(args.id, args.script) { result, error ->
+                if (error == null) {
+                    invoke.resolve(JSObject().apply { put("result", result ?: "null") })
+                } else {
+                    invoke.reject(error)
+                }
+            }
+        }
+    }
+
+    @Command
+    fun closeBackgroundPage(invoke: Invoke) {
+        val args = invoke.parseArgs(CloseBackgroundPageArgs::class.java)
+        activity.runOnUiThread {
+            BackgroundPages.close(args.id)
+            invoke.resolve(JSObject())
+        }
+    }
+
     @Command
     fun closeActiveSession(invoke: Invoke) {
         val args = invoke.parseArgs(CloseSessionArgs::class.java)
@@ -426,6 +491,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                     return@runOnUiThread
                 }
                 RecentAccountPages.discardProfile(args.uuid)
+                BackgroundPages.closeProfile(args.uuid)
                 val store = ProfileStore.getInstance()
                 if (store.allProfileNames.contains(args.uuid)) {
                     val deleted = store.deleteProfile(args.uuid)
@@ -525,6 +591,7 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
                     return@runOnUiThread
                 }
                 RecentAccountPages.discardProfile(args.uuid)
+                BackgroundPages.closeProfile(args.uuid)
                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
                     LegacyCookieVault.setCookies(activity, args.uuid, pairs, args.clearHosts.toList()) {
                         invoke.resolve(JSObject())

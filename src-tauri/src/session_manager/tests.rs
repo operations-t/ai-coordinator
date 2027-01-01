@@ -319,26 +319,26 @@
       name: "ReviewG".to_string(),
       members: vec![k1.clone(), k2.clone()],
       created_at_ms: 100,
-      shared_context: ": , ".to_string(),
+      shared_context: "We build a shop app.".to_string(),
       shared_skills: vec![
         GroupSharedSkill {
           id: "sk1".to_string(),
-          name: "".to_string(),
+          name: "Style".to_string(),
           description: String::new(),
-          content: "".to_string(),
+          content: "Write short answers.".to_string(),
           enabled: true,
         },
         GroupSharedSkill {
           id: "sk2".to_string(),
           name: "Disabled".to_string(),
           description: String::new(),
-          content: "".to_string(),
+          content: "Never used.".to_string(),
           enabled: false,
         },
       ],
       member_roles: vec![GroupMemberRole {
         member: k2.clone(),
-        role: "".to_string(),
+        role: "Security expert".to_string(),
         cue_agent_uid: None,
         work_note: "Note: ".to_string(),
         work_note_updated_at_ms: 100,
@@ -359,7 +359,7 @@
           role: "assistant".to_string(),
           sender: Some(k_removed),
           sender_name: "Members-".to_string(),
-          content: "".to_string(),
+          content: "An older answer".to_string(),
           created_at_ms: 90,
           status: GroupReplyStatus::Done,
           targets: Vec::new(),
@@ -469,15 +469,12 @@
       )
       .await
       .unwrap();
-    assert!(p1.contains("''. "));
-    assert!(p1.contains(": \n: , "));
-    assert!(p1.contains(": \n- '': "));
-    assert!(!p1.contains(""));
-    assert!(!p1.contains("[]"));
-    assert!(p1.contains(": \nReview"));
+    assert!(p1.contains("Your role: Security expert"));
+    assert!(p1.contains("Background:\nWe build a shop app."));
+    assert!(p1.contains("Keep to these rules:\n- 'Style': Write short answers."));
+    assert!(!p1.contains("Never used."));
+    assert!(p1.contains("Question:\nReview"));
     assert!(!p1.contains("@-"));
-    assert!(!p1.contains(""));
-    assert!(!p1.contains(""));
 
     let email_members = vec![
       (k1.clone(), "alice@example.com".to_string()),
@@ -514,7 +511,7 @@
       .build_turn_prompt_for_member(&group_id, &k2, 22, "msg-a-2", "msg-u-1", "Continue", None, 0)
       .await
       .unwrap();
-    assert!(p3.contains(": \n: , "));
+    assert!(p3.contains("Background:\nWe build a shop app."));
 
     let new_skill = vec![GroupSharedSkill {
       id: "sk1".to_string(),
@@ -533,7 +530,7 @@
     mgr
       .update_group_knowledge(
         group_id.clone(),
-        ": Test".to_string(),
+        "We build a game.".to_string(),
         new_skill,
         new_roles,
       )
@@ -543,7 +540,7 @@
       .build_turn_prompt_for_member(&group_id, &k2, 11, "msg-a-2", "msg-u-1", "", None, 0)
       .await
       .unwrap();
-    assert!(p4.contains(": \n: Test"));
+    assert!(p4.contains("Background:\nWe build a game."));
 
     {
       let mut locked = mgr.inner.lock().await;
@@ -562,10 +559,10 @@
       )
       .await
       .unwrap();
-    assert!(p5.contains("[]\nCross-review"));
-    assert!(p5.contains("[]\n: Test"));
-    assert!(p5.contains("- -: Limit 2 "));
-    assert!(p5.contains("- Members-: "));
+    assert!(p5.contains("[Your task now]\nCross-review"));
+    assert!(p5.contains("[Shared context]\nWe build a game."));
+    assert!(p5.contains("- -: Limit 2"));
+    assert!(p5.contains("- Members-: An older answer"));
 
     let (_, _, p5_muse, _, _) = mgr
       .build_turn_prompt_for_member(
@@ -580,8 +577,8 @@
       )
       .await
       .unwrap();
-    assert!(p5_muse.contains("- -: Limit 2 "));
-    assert!(p5_muse.contains("- Members-: "));
+    assert!(p5_muse.contains("- -: Limit 2"));
+    assert!(p5_muse.contains("- Members-: An older answer"));
 
     let _ = std::fs::remove_dir_all(&temp_dir);
   }
@@ -697,7 +694,7 @@
         members: vec![api_key.clone(), cli_key.clone(), k3.clone()],
         created_at_ms: 1,
         messages: vec![],
-        shared_context: ": ".to_string(),
+        shared_context: "We build a shop app.".to_string(),
         shared_skills: vec![],
         member_roles: vec![],
         workflow_mode: GroupWorkflowMode::A2aRelay,
@@ -721,7 +718,7 @@
       .build_turn_prompt_for_member("g-hybrid-1", &api_key, 0, "m1", "u1", "Review", None, 0)
       .await
       .unwrap();
-    assert!(sys.contains("[]\n: "));
+    assert!(sys.contains("[Shared context]\nWe build a shop app."));
     assert!(usr.contains("[Relay]"));
     assert!(full.contains("ClaudeCLI"));
 
@@ -748,11 +745,11 @@
   #[tokio::test]
   async fn evaluate_account_quota_handles_muse_extra_hark_caps_and_remaining_fallback() {
     let sanitized = SessionManager::sanitize_shared_context_for_prompt(
-      ": \n[This round · Me]\n- a@gmail.com: \n- b@x.com: \n- : ",
+      "Goal: a shop app\n[This round · Prices]\n- a@gmail.com: Use euros\n- b@x.com: Round up\n- Tax: included",
     );
     assert_eq!(
       sanitized,
-      ": \nExisting conclusion(: Me)\n- 1: \n- 2: \n- : "
+      "Goal: a shop app\nExisting conclusion (Prices):\n- 1: Use euros\n- 2: Round up\n- Tax: included"
     );
     let mut muse_healthy = make_test_account(
       ProviderId::muse(),
@@ -1054,29 +1051,25 @@
   #[test]
   fn clean_reply_text_and_hark_prompt_adaptation() {
     assert_eq!(
-      SessionManager::clean_extracted_reply_text("Gemini \n! , Me? "),
-      "! , Me? "
+      SessionManager::clean_extracted_reply_text("Gemini said\nHow can I help?"),
+      "How can I help?"
     );
     assert_eq!(
       SessionManager::clean_extracted_reply_text("Gemini said: Hello there"),
       "Hello there"
     );
     assert_eq!(
-      SessionManager::clean_extracted_reply_text("Gemini "),
+      SessionManager::clean_extracted_reply_text("Gemini said"),
       ""
     );
     assert_eq!(
-      SessionManager::clean_extracted_reply_text("Gemini , . "),
-      "Gemini , . "
+      SessionManager::clean_extracted_reply_text("Gemini is a model."),
+      "Gemini is a model."
     );
 
     assert_eq!(
-      SessionManager::adapt_question_for_hark(", "),
-      ", "
-    );
-    assert_eq!(
-      SessionManager::adapt_question_for_hark(""),
-      ""
+      SessionManager::adapt_question_for_hark(", what now?"),
+      "what now?"
     );
     assert_eq!(
       SessionManager::adapt_question_for_hark(""),
@@ -1084,11 +1077,11 @@
     );
 
     let hark_ctx = SessionManager::sanitize_shared_context_for_hark(
-      "[This round · API]\n- a@gmail.com:  REST\n- : ",
+      "[This round · API]\n- a@gmail.com: Use REST\n- Tax: included",
     );
-    assert!(hark_ctx.contains("(API): "));
-    assert!(hark_ctx.contains("-  REST"));
-    assert!(!hark_ctx.contains("1"));
+    assert!(hark_ctx.contains("What we have so far (API):"));
+    assert!(hark_ctx.contains("- Use REST"));
+    assert!(!hark_ctx.contains("gmail"));
   }
 
   #[tokio::test]
@@ -2045,7 +2038,7 @@
       uuid: a_hark.uuid.clone(),
     };
 
-    let long_muse_reply = format!("{}-M701", "".repeat(160));
+    let long_muse_reply = format!("{}-M701", "Long answer. ".repeat(60));
     assert!(long_muse_reply.chars().count() > 600);
 
     let group_id = "grp-cross-1".to_string();
@@ -2133,7 +2126,7 @@
           role: "user".to_string(),
           sender: None,
           sender_name: "Me".to_string(),
-          content: "@Hark1 ".to_string(),
+          content: "@Hark1 What now?".to_string(),
           created_at_ms: 103,
           status: GroupReplyStatus::Done,
           targets: vec![k_hark.clone()],
@@ -2191,11 +2184,11 @@
     let mgr = SessionManager::new(temp_dir.clone());
 
     let (_, _, p_delta, fp_delta, delivered_ids) = mgr
-      .build_turn_prompt_for_member(&group_id, &k_hark, 1, "a2-hark", "u2-ask", "@Hark1 ", None, 0)
+      .build_turn_prompt_for_member(&group_id, &k_hark, 1, "a2-hark", "u2-ask", "@Hark1 What now?", None, 0)
       .await
       .unwrap();
-    assert!(p_delta.contains("GMembersRecent: "));
-    assert!(p_delta.contains("- Muse1: "));
+    assert!(p_delta.contains("The others said lately:"));
+    assert!(p_delta.contains("- Muse1: Long answer."));
     assert!(p_delta.contains("- alice: MembersTimeoutRetry"));
     assert!(!p_delta.contains("@example.com"));
 
@@ -2206,13 +2199,13 @@
         1,
         "a2-hark",
         "u2-ask",
-        "@Hark1 Muse1 ",
+        "@Hark1 Is Muse1 right?",
         None,
         0,
       )
       .await
       .unwrap();
-    assert!(p_mention.contains("Muse1 : "));
+    assert!(p_mention.contains("Muse1 said last:"));
     assert!(p_mention.contains("-M701"));
     assert!(!p_mention.contains("- Muse1: "));
     assert!(p_mention.contains("- alice: MembersTimeoutRetry"));
@@ -2241,10 +2234,10 @@
       locked.group_member_context_ids.clear();
     }
     let (_, _, p_closed, _, _) = mgr
-      .build_turn_prompt_for_member(&group_id, &k_hark, 1, "a2-hark", "u2-ask", "@Hark1 Muse1 ", None, 0)
+      .build_turn_prompt_for_member(&group_id, &k_hark, 1, "a2-hark", "u2-ask", "@Hark1 Is Muse1 right?", None, 0)
       .await
       .unwrap();
-    assert_eq!(p_closed, "Muse1 ");
+    assert_eq!(p_closed, "Is Muse1 right?");
 
     {
       let mut locked = mgr.inner.lock().await;
@@ -2256,10 +2249,10 @@
         .reply_to_id = Some("m1-muse".to_string());
     }
     let (_, _, p_quote, _, _) = mgr
-      .build_turn_prompt_for_member(&group_id, &k_hark, 1, "a2-hark", "u2-ask", "@Hark1 ", None, 0)
+      .build_turn_prompt_for_member(&group_id, &k_hark, 1, "a2-hark", "u2-ask", "@Hark1 What now?", None, 0)
       .await
       .unwrap();
-    assert!(p_quote.contains("Insert(Muse1): "));
+    assert!(p_quote.contains("About this message from Muse1:"));
     assert!(p_quote.contains("-M701"));
     assert!(!p_quote.contains("alice"));
 
@@ -2274,13 +2267,13 @@
       locked.group_member_context_ids.clear();
     }
     let (_, _, p_first_round, _, _) = mgr
-      .build_turn_prompt_for_member(&group_id, &k_muse, 1, "a1-first", "u1-first", "", None, 0)
+      .build_turn_prompt_for_member(&group_id, &k_muse, 1, "a1-first", "u1-first", "Hello", None, 0)
       .await
       .unwrap();
-    assert!(p_first_round.contains("[] Theme: ParallelTestG"));
-    assert!(p_first_round.contains(": alice, Hark1"));
+    assert!(p_first_round.contains("[Group]\nTopic: ParallelTestG."));
+    assert!(p_first_round.contains("Also here: alice, Hark1."));
     assert!(!p_first_round.contains("@example.com"));
-    assert!(p_first_round.contains(": \n"));
+    assert!(p_first_round.contains("[Question]\nHello"));
 
     let _ = std::fs::remove_dir_all(&temp_dir);
   }
@@ -2356,7 +2349,7 @@
       },
     ];
     let prompt = SessionManager::build_a2a_relay_prompt("ChatGPT", "", &deliverables);
-    assert!(prompt.contains("[]"));
+    assert!(prompt.contains("[Files and links]"));
     assert!(prompt.contains("[image] Image 1: /tmp/poster.png"));
     assert!(prompt.contains("[url] https://example.com/ref"));
   }

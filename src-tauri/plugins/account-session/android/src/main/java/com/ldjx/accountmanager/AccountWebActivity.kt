@@ -58,8 +58,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
-import androidx.webkit.ProxyConfig
-import androidx.webkit.ProxyController
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.File
@@ -194,6 +192,10 @@ class AccountWebActivity : AppCompatActivity() {
 
     companion object {
         private var proxyOwner: java.lang.ref.WeakReference<AccountWebActivity>? = null
+
+        fun isUsingProxy(): Boolean = proxyOwner?.get() != null
+
+        fun usesWideViewport(providerId: String): Boolean = providerId !in setOf("muse", "cue", "hark")
 
         private const val QUOTA_HOOK_INIT_SCRIPT = """
             (() => {
@@ -689,7 +691,7 @@ class AccountWebActivity : AppCompatActivity() {
             "doc", "docx", "xls", "xlsx", "ppt", "pptx", "apk",
         )
 
-        private fun sanitizeAndroidUserAgent(raw: String): String {
+        internal fun sanitizeAndroidUserAgent(raw: String): String {
             return raw
                 .replace("; wv)", ")")
                 .replace(Regex("""Version/\d+(?:\.\d+)*\s+"""), "")
@@ -1928,42 +1930,21 @@ class AccountWebActivity : AppCompatActivity() {
         }
     }
 
-    private fun isSupportedAndroidProxyRule(rule: String): Boolean {
-        if (rule.isEmpty() || rule.any { it.isWhitespace() } || rule.contains('@')) {
-            return false
-        }
-        val lower = rule.lowercase()
-        return lower.startsWith("http://") ||
-            lower.startsWith("https://") ||
-            lower.startsWith("socks://") ||
-            lower.startsWith("socks4://") ||
-            lower.startsWith("socks5://")
-    }
-
     private fun applyAndroidProxyIfNeeded(spec: AndroidAccountSessionSpec, onReady: () -> Unit) {
-        val cleaned = spec.proxyUrl?.trim()?.trimEnd('/').orEmpty()
-        val hasProxySupport = WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)
-        if (cleaned.isEmpty() && !hasProxySupport) {
+        val rule = WebViewProxy.ruleOf(spec.proxyUrl)
+        BackgroundPages.closeOtherProxies(rule)
+        if (rule.isEmpty() && !WebViewProxy.isSupported) {
             onReady()
             return
         }
         val executor = java.util.concurrent.Executor { r -> uiHandler.post(r) }
         try {
-            if (cleaned.isEmpty()) {
-                ProxyController.getInstance().clearProxyOverride(executor) { onReady() }
+            if (rule.isEmpty()) {
+                WebViewProxy.clear(executor, onReady)
                 proxyOwner = null
             } else {
-                check(hasProxySupport && isSupportedAndroidProxyRule(cleaned))
-                val cfg = ProxyConfig.Builder()
-                    .addProxyRule(cleaned)
-                    .addBypassRule("localhost")
-                    .addBypassRule("127.0.0.1")
-                    .addBypassRule("[::1]")
-                    .addBypassRule("tauri.localhost")
-                    .addBypassRule("*.localhost")
-                    .build()
                 proxyOwner = java.lang.ref.WeakReference(this)
-                ProxyController.getInstance().setProxyOverride(cfg, executor) { onReady() }
+                WebViewProxy.set(rule, executor, onReady)
             }
         } catch (_: Throwable) {
             AccountSessionCoordinator.emitSessionFailed(
@@ -1981,10 +1962,9 @@ class AccountWebActivity : AppCompatActivity() {
     private fun clearAndroidProxyOverride() {
         if (proxyOwner?.get() !== this) return
         proxyOwner = null
-        try {
-            ProxyController.getInstance().clearProxyOverride({ it.run() }, {})
-        } catch (_: Throwable) {
-        }
+        // Group chat pages that still answer through this proxy clear it when they are done.
+        if (BackgroundPages.needsProxy) return
+        runCatching { WebViewProxy.clear({ it.run() }) {} }
     }
 
     private fun ownsMainView(view: WebView, spec: AndroidAccountSessionSpec) =
@@ -2374,8 +2354,8 @@ class AccountWebActivity : AppCompatActivity() {
                 allowFileAccess = false
                 allowContentAccess = false
                 mediaPlaybackRequiresUserGesture = false
-                useWideViewPort = setOf("muse", "cue", "hark").contains(spec.providerId) == false
-                loadWithOverviewMode = setOf("muse", "cue", "hark").contains(spec.providerId) == false
+                useWideViewPort = usesWideViewport(spec.providerId)
+                loadWithOverviewMode = usesWideViewport(spec.providerId)
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 val cleanUa = sanitizeAndroidUserAgent(userAgentString)
                 if (cleanUa != userAgentString) {

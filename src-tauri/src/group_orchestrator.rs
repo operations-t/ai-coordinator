@@ -71,22 +71,28 @@ pub fn build_commander_system_instruction(
     let example_lines = if workers.len() >= 2 {
       let second_slot = workers[1].slot.as_str();
       format!(
-        "@{first_slot}: {first_slot}\n@{second_slot}: {second_slot}"
+        "@{first_slot}: what {first_slot} should do\n@{second_slot}: what {second_slot} should do"
       )
     } else {
-      format!("@{first_slot}: {first_slot}")
+      format!("@{first_slot}: what {first_slot} should do")
     };
     let roster = workers
       .iter()
       .map(|w| match w.role.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
-        Some(r) => format!("- {}(: {})", w.slot, r),
+        Some(r) => format!("- {} (role: {})", w.slot, r),
         None => format!("- {}", w.slot),
       })
       .collect::<Vec<_>>()
       .join("\n");
 
     return format!(
-      "MeParallel, MeDone: \n\n: {goal_trim}\n\n: \n{roster}\n\n: \n1. , All. \n2. : \n{example_lines}\n3. (''), . "
+      "Help me split this up so that several people can work on it at the same time.\n\n\
+       What I want: {goal_trim}\n\n\
+       Who can help:\n{roster}\n\n\
+       How to answer:\n\
+       1. Give each person one clear task that can be done alone. You don't need to use everyone.\n\
+       2. Write one line for each task, like this:\n{example_lines}\n\
+       3. If it needs no splitting (a simple question, for example), just answer it yourself."
     );
   }
 
@@ -107,10 +113,10 @@ pub fn build_commander_system_instruction(
   let example_lines = if workers.len() >= 2 {
     let second_tag = worker_tag(&workers[1]);
     format!(
-      "@{first_tag}:  {first_tag} \n@{second_tag}:  {second_tag} "
+      "@{first_tag}: the task for {first_tag}\n@{second_tag}: the task for {second_tag}"
     )
   } else {
-    format!("@{first_tag}:  {first_tag} ")
+    format!("@{first_tag}: the task for {first_tag}")
   };
 
   let roster = workers
@@ -118,7 +124,7 @@ pub fn build_commander_system_instruction(
     .map(|w| {
       let tag = worker_tag(w);
       match w.role.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
-        Some(r) => format!("- @{tag}(: {r})"),
+        Some(r) => format!("- @{tag} (role: {r})"),
         None => format!("- @{tag}"),
       }
     })
@@ -126,7 +132,13 @@ pub fn build_commander_system_instruction(
     .join("\n");
 
   format!(
-    "( {round}/{max_rounds} ), MembersParallel. \n\n: \n{goal_trim}\n\n: \n{roster}\n\n: \n1. , All. \n2. ( @ Members,  A/B ): \n{example_lines}\n3. (''), . "
+    "You lead this group (round {round} of {max_rounds}). Split the goal into tasks that the members can do at the same time.\n\n\
+     [Goal]\n{goal_trim}\n\n\
+     [Members]\n{roster}\n\n\
+     [How to answer]\n\
+     1. Give each member one clear task that can be done alone. You don't need to use everyone.\n\
+     2. Write one line for each task. Start it with @ and the member's name exactly as listed above:\n{example_lines}\n\
+     3. If the goal needs no splitting (a simple question, for example), answer it yourself and mention nobody."
   )
 }
 
@@ -140,11 +152,11 @@ pub fn build_worker_task_instruction(
   let task_clip: String = subtask.trim().chars().take(3000).collect();
   if is_hark {
     format!(
-      ": \n{goal_clip}\n\nDone: \n{task_clip}\n\n, . "
+      "This is what it is about:\n{goal_clip}\n\nPlease do this part:\n{task_clip}\n\nAnswer with the result only."
     )
   } else {
     format!(
-      ": \n{goal_clip}\n\n: \n{task_clip}\n\nDone, . "
+      "[Overall goal]\n{goal_clip}\n\n[Your task]\n{task_clip}\n\nDo only your task and answer with the result."
     )
   }
 }
@@ -160,13 +172,13 @@ pub fn build_commander_synthesis_instruction(
   let mut parts = Vec::with_capacity(results.len());
   for (slot, label, res) in results {
     let header = if is_hark {
-      format!("### {slot} ")
+      format!("### {slot}")
     } else {
       let clean_label = label.trim().trim_start_matches('@');
       if clean_label.is_empty() {
-        format!("###  @{slot} ")
+        format!("### @{slot}")
       } else {
-        format!("### @{clean_label} ")
+        format!("### @{clean_label}")
       }
     };
     match res {
@@ -175,7 +187,7 @@ pub fn build_commander_synthesis_instruction(
         parts.push(format!("{header}\n{body}"));
       }
       Err(err) => {
-        parts.push(format!("{header}\n[Failed: {err}]"));
+        parts.push(format!("{header}\n[No result: {err}]"));
       }
     }
   }
@@ -183,12 +195,12 @@ pub fn build_commander_synthesis_instruction(
 
   if is_hark {
     let round_hint = if round < max_rounds {
-      ", Me( `@A:` ); Failed,  `@A: ` . "
+      "If this is enough, give me one complete answer and don't start any line with `@A:`. If something is missing or went wrong, give the next tasks, one line each, like `@A: what to do`."
     } else {
-      ", Me( `@A:` ). "
+      "Now give me one complete answer from these results. Don't start any line with `@A:`."
     };
     return format!(
-      ": \n{goal_clip}\n\n: \n{joined}\n\n{round_hint}"
+      "What I want:\n{goal_clip}\n\nThe results:\n{joined}\n\n{round_hint}"
     );
   }
 
@@ -199,15 +211,15 @@ pub fn build_commander_synthesis_instruction(
     .unwrap_or("Members");
   let round_hint = if round < max_rounds {
     format!(
-      " {round}/{max_rounds} : , ( `@{first_example}:` ); Failed,  `@{first_example}: ` Continue. "
+      "This was round {round} of {max_rounds}. If the results are enough, write one complete final answer and don't start any line with `@{first_example}:`. If something is missing or failed, give the next tasks, one line each, like `@{first_example}: what to do`."
     )
   } else {
     format!(
-      "This roundLimit( {round}/{max_rounds} ), Members, ( `@{first_example}:` ). "
+      "This was the last round ({round} of {max_rounds}), so no more tasks can be given. Write one complete final answer from the results and don't start any line with `@{first_example}:`."
     )
   };
   format!(
-    ": \n{goal_clip}\n\n: \n{joined}\n\n{round_hint}"
+    "[Goal]\n{goal_clip}\n\n[Results from the members]\n{joined}\n\n{round_hint}"
   )
 }
 
@@ -753,23 +765,21 @@ mod tests {
     let w1 = mk(ProviderId::muse(), "2");
     let w2 = mk(ProviderId::cue(), "3");
     let workers = vec![
-      cw(w1, "A", "brave.heart.jie@gmail.com", "Muse", Some("")),
+      cw(w1, "A", "brave.heart.jie@gmail.com", "Muse", Some("Coder")),
       cw(w2, "B", "user@example.com", "Cue", None),
     ];
 
-    let prompt = build_commander_system_instruction(1, 2, "MeRust", &workers, true);
+    let prompt = build_commander_system_instruction(1, 2, "Write a Rust tool", &workers, true);
     assert!(!prompt.contains("Group chat"));
     assert!(!prompt.contains("Commander"));
-    assert!(!prompt.contains(""));
-    assert!(!prompt.contains(""));
     assert!(!prompt.contains("dispatch"));
     assert!(!prompt.contains("@gmail.com"));
     assert!(!prompt.contains("Muse"));
     assert!(!prompt.contains("Cue"));
-    assert!(prompt.contains("A(: )"));
-    assert!(prompt.contains("B"));
+    assert!(prompt.contains("- A (role: Coder)"));
+    assert!(prompt.contains("- B"));
     assert!(prompt.contains("@A:"));
-    assert!(prompt.contains("MeRust"));
+    assert!(prompt.contains("Write a Rust tool"));
   }
 
   #[test]

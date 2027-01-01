@@ -2519,6 +2519,17 @@ function collectDashboardAlertItems(state: ManagerSnapshot): Array<{
 
 const syncingMsgIds = new Set<string>();
 
+// Same text as REVIEW_STEP_WAITS in session_manager/mod.rs. Versions up to 0.9.8 saved "ReviewDone, ".
+const REVIEW_STEP_WAITS =
+  "This step needs the answer before it. Tap Retry on that one, then this step follows by itself.";
+function isWaitingReviewStep(msg: GroupChatMessage): boolean {
+  return msg.status === "error" && (msg.error === REVIEW_STEP_WAITS || msg.error === "ReviewDone, ");
+}
+
+function isStoppedReply(msg: GroupChatMessage): boolean {
+  return msg.status === "error" && Boolean(msg.error?.startsWith("Manually Stopped"));
+}
+
 // Delivery-unconfirmed group replies sync themselves: the user should not
 // have to press "Sync reply" after an approval interrupted delivery.
 const autoSyncAttempts = new Map<string, number>();
@@ -15697,8 +15708,8 @@ function renderGroupRoundStatusBarHtml(state: ManagerSnapshot, group: GroupChatR
         badge = t("Pending Confirm");
       } else if (m.status === "error") {
         const stopped = m.stageLabel === "Manually Stopped" || Boolean(m.error?.includes("Stop"));
-        cls = "err";
-        badge = stopped ? t("Stopped") : t("Blocked");
+        cls = isWaitingReviewStep(m) ? "" : "err";
+        badge = isWaitingReviewStep(m) ? t("Waiting") : stopped ? t("Stopped") : t("Blocked");
       } else if (m.stageLabel === "Loop Prevented") {
         cls = "warn";
         badge = t("Loop Prevented");
@@ -15710,12 +15721,14 @@ function renderGroupRoundStatusBarHtml(state: ManagerSnapshot, group: GroupChatR
   if (isMobilePlatform(state.platform)) {
     const activeN = entries.filter((m) => m.status === "sending" || m.status === "streaming" || m.status === "queued").length;
     const warnN = entries.filter((m) => m.status === "waiting_approval" || m.status === "needs_auth" || m.stageLabel === "Loop Prevented").length;
-    const errN = entries.filter((m) => m.status === "error").length;
-    const doneN = entries.length - activeN - warnN - errN;
+    const waitN = entries.filter(isWaitingReviewStep).length;
+    const errN = entries.filter((m) => m.status === "error").length - waitN;
+    const doneN = entries.length - activeN - warnN - errN - waitN;
     const parts = [
       activeN > 0 ? `<span class="group-round-sum active">${escapeHtml(t("{0} in progress", activeN))}</span>` : "",
       warnN > 0 ? `<span class="group-round-sum warn">${escapeHtml(t("{0} pending confirmation", warnN))}</span>` : "",
       errN > 0 ? `<span class="group-round-sum err">${escapeHtml(t("{0} blocked", errN))}</span>` : "",
+      waitN > 0 ? `<span class="group-round-sum">${escapeHtml(t("{0} waiting", waitN))}</span>` : "",
     ].join("");
     return `
     <div class="group-round-status-bar compact${groupRoundExpanded ? " expanded" : ""}">
@@ -15850,6 +15863,13 @@ function renderGroupMessagesHtml(
             const isDot = senderKey?.providerId === "dot";
             const waitingDispatch = msg.task?.awaitDispatch && isRunning(msg);
             const isCommanderSummary = msg.task?.kind === "commander_summary";
+            const waitsForStep = isWaitingReviewStep(msg);
+            // Retry only helps once the step before it has its answer.
+            const canRetryStep = !waitsForStep || !activeGroup.messages.some((other) =>
+              other.stageLabel && other.id !== msg.id && other.status !== "done" &&
+              other.task?.userMsgId === msg.task?.userMsgId &&
+              activeGroup.messages.indexOf(other) < activeGroup.messages.indexOf(msg)
+            );
             const canContinueCommander = msg.status === "done" && msg.task?.hasDispatch &&
               !activeGroup.messages.some((other) =>
                 other.task?.userMsgId === msg.task?.userMsgId &&
@@ -15878,7 +15898,11 @@ function renderGroupMessagesHtml(
                       : msg.status === "needs_auth"
                         ? `<span class="group-status-pill warn">${tHtml("Sign in again")}</span>`
                         : msg.status === "error"
-                          ? `<span class="group-status-pill err">${unconfirmed ? tHtml("Awaiting delivery confirmation") : tHtml("Blocked")}</span>`
+                          ? waitsForStep
+                            ? `<span class="group-status-pill queued">${tHtml("Waiting")}</span>`
+                            : isStoppedReply(msg)
+                              ? `<span class="group-status-pill queued">${tHtml("Stopped")}</span>`
+                              : `<span class="group-status-pill err">${unconfirmed ? tHtml("Awaiting delivery confirmation") : tHtml("Blocked")}</span>`
                           : "";
             const stagePill = msg.stageLabel
               ? `<span class="group-stage-pill">${escapeHtml(msg.stageLabel)}</span>`
@@ -15913,12 +15937,14 @@ function renderGroupMessagesHtml(
             const canSyncReply = Boolean(
               senderKey &&
                 !meta?.isExternal &&
+                !waitsForStep &&
                 !isRunning(msg) && msg.status !== "waiting_approval" &&
                 (isDot ? msg.task?.dotReceipt && unconfirmed
-                  : !isMobilePlatform(state.platform) && senderKey.providerId !== "cue")
+                  : state.platform === "android" ? senderKey.providerId.startsWith("custom-")
+                    : !isMobilePlatform(state.platform) && senderKey.providerId !== "cue")
             );
             const isSyncing = syncingMsgIds.has(msg.id);
-            const syncBtnHtml = canSyncReply
+            const syncBtnHtml = canSyncReply && msg.status !== "error" && msg.status !== "needs_auth"
               ? `<button class="group-pin-icon-btn ${isSyncing ? "is-spinning" : ""}" data-sync-msg-id="${escapeHtml(msg.id)}" data-tooltip="${tHtml("Sync latest reply without resending")}" aria-label="${tHtml("Sync latest reply")}" type="button" ${isSyncing ? "disabled" : ""}>${ICON_REFRESH}</button>`
               : "";
             const pinBtnHtml = msg.content.trim()
@@ -15981,8 +16007,10 @@ function renderGroupMessagesHtml(
                 `
                 : msg.status === "error" && msg.error
                   ? `
-                    <div class="group-error-box">
+                    <div class="group-error-box ${waitsForStep || isStoppedReply(msg) ? "is-calm" : ""}">
                       <span>${escapeHtml((() => {
+                        if (waitsForStep) return t(REVIEW_STEP_WAITS);
+                        if (isStoppedReply(msg)) return t("You stopped this answer.");
                         const cleaned = tBackend(msg.error).replace(/\b(\w+)( \1\b)+/gi, "$1").trim();
                         const meaningless =
                           cleaned.length < 12 ||
@@ -15993,7 +16021,7 @@ function renderGroupMessagesHtml(
                           : t("Message could not be delivered. Please retry.");
                       })())}</span>
                       <div class="group-error-ops">
-                        <button class="mini-btn primary-text" data-retry-msg-id="${escapeHtml(msg.id)}"${unconfirmed ? " data-force-retry" : ""} type="button">${tHtml("Retry")}</button>
+                        ${canRetryStep ? `<button class="mini-btn primary-text" data-retry-msg-id="${escapeHtml(msg.id)}"${unconfirmed ? " data-force-retry" : ""} type="button">${tHtml("Retry")}</button>` : ""}
                         ${canSyncReply ? `<button class="mini-btn" data-sync-msg-id="${escapeHtml(msg.id)}" type="button" ${isSyncing ? "disabled" : ""}>${isSyncing ? t("Syncing...") : t("Sync reply")}</button>` : ""}
                         ${senderKey ? `<button class="mini-btn" type="button" ${jumpAttrs}>${meta?.isExternal ? t("Check settings") : t("View")}</button>` : ""}
                       </div>
