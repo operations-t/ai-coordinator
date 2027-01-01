@@ -61,7 +61,7 @@ impl SessionManager {
             };
             match Self::resolve_account_effective_proxy(&locked.store, acc) {
               Err(err) => Err(if cfg!(not(desktop)) {
-                SetupAbort::MobileError(format!("Configure: {err}"))
+                SetupAbort::MobileError(format!("The proxy of this account can't be used: {err}"))
               } else {
                 SetupAbort::Fallback
               }),
@@ -255,7 +255,7 @@ impl SessionManager {
               GroupReplyStatus::Error,
               None,
               Some(Some(format!(
-                "Account Sign-InFailed({read_err}), Retry"
+                "The sign-in of this account could not be read ({read_err}). Open the account to check it, then tap Retry."
               ))),
               true,
             )
@@ -285,13 +285,13 @@ impl SessionManager {
         || member_key.provider_id.is_muse()
       {
         let msg = if member_key.provider_id.is_cue() {
-          " Cue Sign In, "
+          "You are not signed in to Cue. Open the account and sign in, then tap Retry."
         } else if member_key.provider_id.is_dot() {
-          " Dot AccountDoneBrowser OpenAI "
+          "This Dot account is not connected to OpenAI. Open the account and sign in through the browser, then tap Retry."
         } else if member_is_gemini(member_key) {
-          " Gemini Sign In Cookie( __Secure-1PSID), AccountImport Cookie"
+          "Gemini sign-in was not found. Sign in again or import your cookies, then tap Retry."
         } else if member_key.provider_id.is_xiaodou() {
-          "XiaodouSign In Cookie, Sign InImport Cookie"
+          "Xiaodou sign-in was not found. Sign in again or import your cookies, then tap Retry."
         } else if member_key.provider_id.is_muse() {
           "Muse sign-in cookies not found. Sign in again or sync your session."
         } else if member_key.provider_id.is_hark() {
@@ -1144,11 +1144,11 @@ impl SessionManager {
               || member_is_gemini(member_key))
           {
             let msg = if member_key.provider_id.is_cue() {
-              "Cue , AccountRetry"
+              "Cue could not be reached. Open the account to check it, then tap Retry."
             } else if member_is_gemini(member_key) {
-              "Gemini ,  Cookie Retry"
+              "Gemini could not be reached. Sign in again or sync your session, then tap Retry."
             } else {
-              "Xiaodou, Account Cookie Retry"
+              "Xiaodou could not be reached. Sign in again or sync your session, then tap Retry."
             };
             self
               .update_group_message_state(
@@ -1211,7 +1211,24 @@ impl SessionManager {
             }
             reply
           }
-          #[cfg(not(desktop))]
+          #[cfg(target_os = "android")]
+          {
+            self
+              .execute_webview_member_turn(
+                app,
+                group_id,
+                member_key,
+                msg_id,
+                user_msg_id,
+                raw_user_content,
+                stage_instruction,
+                fallback_stage_instruction,
+                attachment,
+                hop_depth,
+              )
+              .await
+          }
+          #[cfg(not(any(desktop, target_os = "android")))]
           {
             let _ = (fallback_stage_instruction, attachment);
             self
@@ -1221,7 +1238,7 @@ impl SessionManager {
                 msg_id,
                 GroupReplyStatus::Error,
                 None,
-                Some(Some("Mobile group chat only supports direct-protocol members (Muse / Gemini / Hark / Cue / Xiaodou / Dot) or OpenAI API members. Background web sending is not supported for this account on mobile.".to_string())),
+                Some(Some("This account only works through its website, and that is not possible in a group chat on this device. Use the computer or Android app, or choose another member.".to_string())),
                 true,
               )
               .await;
@@ -1569,7 +1586,7 @@ impl SessionManager {
         #[cfg(not(desktop))]
         {
           let _ = (&full_prompt, &user_uploads_with_paths);
-          Err("Local CLI Members".to_string())
+          Err("Local CLI members only work in the computer app.".to_string())
         }
       }
     };
@@ -1623,39 +1640,6 @@ impl SessionManager {
   }
 
   #[cfg(desktop)]
-  pub(super) async fn wake_and_settle_group_webview(wv: &tauri::Webview) {
-    let wake_js = r#"(() => {
-      try {
-        window.dispatchEvent(new Event('focus'));
-        document.dispatchEvent(new Event('visibilitychange'));
-        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-        const txt = (document.body && document.body.innerText) || '';
-        const connecting = /(?:||||||Connecting|Reconnecting|Warming up|Starting|Offline|)/i.test(txt.slice(0, 900));
-        return JSON.stringify({ connecting });
-      } catch (_) {
-        return JSON.stringify({ connecting: false });
-      }
-    })()"#;
-    let first = Self::eval_json_callback(wv, wake_js).await;
-    tokio::time::sleep(std::time::Duration::from_millis(380)).await;
-    if first
-      .and_then(|v| v.get("connecting").and_then(|b| b.as_bool()))
-      .unwrap_or(false)
-    {
-      for _ in 0..18 {
-        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-        let still = Self::eval_json_callback(wv, wake_js)
-          .await
-          .and_then(|v| v.get("connecting").and_then(|b| b.as_bool()))
-          .unwrap_or(false);
-        if !still {
-          break;
-        }
-      }
-    }
-  }
-
-  #[cfg(desktop)]
   pub(super) async fn discard_hung_group_webview(&self, app: &AppHandle, group_id: &str, key: &AccountKey) {
     let mut locked = self.inner.lock().await;
     locked
@@ -1668,129 +1652,14 @@ impl SessionManager {
     }
   }
 
-  #[cfg(desktop)]
-  pub(super) async fn try_attach_binary_files_in_webview(
-    wv: &tauri::Webview,
-    adapter: &SiteAdapterConfig,
-    uploads: &[crate::protocol_client::DirectUploadAttachment],
-  ) -> bool {
-    if uploads.is_empty() {
-      return true;
-    }
-    use base64::Engine as _;
-    let mut ready_uploads: Vec<crate::protocol_client::DirectUploadAttachment> = Vec::new();
-    for att in uploads {
-      if !att.data_base64.trim().is_empty() {
-        if att.data_base64.len() <= 70_000_000 {
-          ready_uploads.push(att.clone());
-        }
-        continue;
-      }
-      if let Some(lp) = att.local_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        if let Ok(meta) = std::fs::metadata(lp) {
-          if meta.is_file() && meta.len() <= 50 * 1024 * 1024 {
-            if let Ok(bytes) = std::fs::read(lp) {
-              let mut cloned = att.clone();
-              cloned.data_base64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
-              cloned.size = bytes.len();
-              ready_uploads.push(cloned);
-            }
-          }
-        }
-      }
-    }
-    if ready_uploads.is_empty() {
-      return false;
-    }
-
-    let total_b64: usize = ready_uploads.iter().map(|u| u.data_base64.len()).sum();
-    if ready_uploads.len() > 1 && total_b64 <= 36_000_000 {
-      let batch_js = build_group_attach_binary_files_js(adapter, &ready_uploads);
-      let dispatched = Self::eval_json_callback(wv, &batch_js)
-        .await
-        .and_then(|v| v.get("dispatched").and_then(|b| b.as_bool()))
-        .unwrap_or(false);
-      if dispatched {
-        let last_name = ready_uploads
-          .last()
-          .map(|u| u.name.as_str())
-          .unwrap_or("");
-        let check_js = build_group_check_attached_js(adapter, last_name);
-        for _ in 0..12 {
-          tokio::time::sleep(std::time::Duration::from_millis(450)).await;
-          if Self::eval_json_callback(wv, &check_js)
-            .await
-            .and_then(|v| v.get("ready").and_then(|b| b.as_bool()))
-            .unwrap_or(false)
-          {
-            break;
-          }
-        }
-        return true;
-      }
-    }
-
-    let mut any_ok = false;
-    for att in &ready_uploads {
-      let attach_js = build_group_attach_binary_file_js(adapter, att);
-      let dispatched = Self::eval_json_callback(wv, &attach_js)
-        .await
-        .and_then(|v| v.get("dispatched").and_then(|b| b.as_bool()))
-        .unwrap_or(false);
-      if dispatched {
-        any_ok = true;
-        let check_js = build_group_check_attached_js(adapter, &att.name);
-        for _ in 0..8 {
-          tokio::time::sleep(std::time::Duration::from_millis(450)).await;
-          if Self::eval_json_callback(wv, &check_js)
-            .await
-            .and_then(|v| v.get("ready").and_then(|b| b.as_bool()))
-            .unwrap_or(false)
-          {
-            break;
-          }
-        }
-      }
-    }
-    any_ok
-  }
-
-  #[cfg(desktop)]
-  pub(super) async fn try_attach_file_in_webview(
-    wv: &tauri::Webview,
-    adapter: &SiteAdapterConfig,
-    attachment: &GroupAttachment,
-  ) -> bool {
-    let attach_js = build_group_attach_file_js(adapter, attachment);
-    let dispatched = Self::eval_json_callback(wv, &attach_js)
-      .await
-      .and_then(|v| v.get("dispatched").and_then(|b| b.as_bool()))
-      .unwrap_or(false);
-    if !dispatched {
-      return false;
-    }
-    let check_js = build_group_check_attached_js(adapter, &attachment.filename);
-    for _ in 0..6 {
-      tokio::time::sleep(std::time::Duration::from_millis(400)).await;
-      if Self::eval_json_callback(wv, &check_js)
-        .await
-        .and_then(|v| v.get("ready").and_then(|b| b.as_bool()))
-        .unwrap_or(false)
-      {
-        return true;
-      }
-    }
-    false
-  }
-
-  #[cfg(desktop)]
+  #[cfg(any(desktop, target_os = "android"))]
   pub(super) async fn extract_hark_expanded_card_if_needed(
     &self,
-    wv: &tauri::Webview,
+    page: &GroupPage,
     preview_text: &str,
   ) -> String {
     let click_js = build_hark_click_preview_card_js(preview_text);
-    let Some(click_res) = Self::eval_json_callback(wv, &click_js).await else {
+    let Some(click_res) = page.eval_json(&click_js).await else {
       return preview_text.to_string();
     };
     if !click_res
@@ -1819,7 +1688,7 @@ impl SessionManager {
     let mut best_expanded = String::new();
     let mut stable_hits = 0usize;
     for _ in 0..8 {
-      if let Some(res) = Self::eval_json_callback(wv, &read_js).await {
+      if let Some(res) = page.eval_json(&read_js).await {
         let cur = res
           .get("text")
           .and_then(|v| v.as_str())
@@ -1840,7 +1709,7 @@ impl SessionManager {
       tokio::time::sleep(std::time::Duration::from_millis(350)).await;
     }
 
-    let _ = Self::eval_json_callback(wv, &build_hark_close_expanded_js()).await;
+    let _ = page.eval_json(&build_hark_close_expanded_js()).await;
     tokio::time::sleep(std::time::Duration::from_millis(350)).await;
 
     if best_expanded.chars().count() <= card_preview.chars().count() + 24 {
@@ -1855,7 +1724,59 @@ impl SessionManager {
     }
   }
 
-  #[cfg(desktop)]
+  /// Saves where the conversation is on the site, so that the next question goes to the same one.
+  /// Returns false as long as the page has no address for it.
+  #[cfg(any(desktop, target_os = "android"))]
+  async fn remember_group_conversation(
+    &self,
+    app: &AppHandle,
+    group_id: &str,
+    member_key: &AccountKey,
+    adapter: &SiteAdapterConfig,
+    url_before: Option<&Url>,
+    page: &GroupPage,
+  ) -> bool {
+    let Some(thread_url) = page
+      .url()
+      .await
+      .and_then(|now| Self::conversation_url(adapter, url_before, &now))
+    else {
+      return false;
+    };
+    self.save_group_thread_url_binding(app, group_id, member_key, thread_url).await;
+    true
+  }
+
+  /// Hands the files of this turn to the page. What the page does not take is written into the question instead.
+  #[cfg(any(desktop, target_os = "android"))]
+  async fn attach_turn_files(
+    page: &GroupPage,
+    adapter: &SiteAdapterConfig,
+    uploads: Vec<(crate::protocol_client::DirectUploadAttachment, std::path::PathBuf)>,
+    prompt: String,
+  ) -> String {
+    let (files, uploads): (Vec<PageFile>, Vec<_>) = uploads
+      .into_iter()
+      .filter_map(|(upload, path)| {
+        let bytes = std::fs::read(path).ok()?;
+        let file = PageFile { name: upload.name.clone(), mime: upload.mime_type.clone(), bytes };
+        Some((file, upload))
+      })
+      .unzip();
+    let missing = page.attach_files(adapter, &files).await;
+    if missing.is_empty() {
+      return prompt;
+    }
+    let uploads: Vec<_> = uploads.into_iter().filter(|upload| missing.contains(&upload.name)).collect();
+    let note = format!("[Note]\nThese files could not be attached: {}", missing.join(", "));
+    match crate::doc_extract::format_extracted_documents_block(&uploads) {
+      Some(text) => format!("{text}\n\n{note}\n\n{prompt}"),
+      None => format!("{note}\n\n{prompt}"),
+    }
+  }
+
+  /// Asks a member through its website and waits for the answer.
+  #[cfg(any(desktop, target_os = "android"))]
   #[allow(clippy::too_many_arguments)]
   pub(super) async fn execute_webview_member_turn(
     self: &Arc<Self>,
@@ -1870,6 +1791,15 @@ impl SessionManager {
     attachment: Option<&GroupAttachment>,
     hop_depth: u8,
   ) -> Option<String> {
+    /// How long a page may show no sign of work, and how long an answer may take in all.
+    const IDLE_LIMIT: std::time::Duration = std::time::Duration::from_secs(190);
+    const ANSWER_LIMIT: std::time::Duration = std::time::Duration::from_secs(600);
+    let stop_ver = self.group_stop_version(group_id);
+
+    // The message stays "Queued" until the phone has room for its page.
+    #[cfg(target_os = "android")]
+    let request = self.request_group_page(group_id, member_key).await;
+
     if !self
       .update_group_message_state(
         app,
@@ -1885,578 +1815,209 @@ impl SessionManager {
       return None;
     }
 
-    let (wv, view_instance_id) =
-      match self.ensure_group_member_webview_ready(app, member_key).await {
-        Ok(pair) => pair,
-        Err(err) => {
-          self
-            .update_group_message_state(
-              app,
-              group_id,
-              msg_id,
-              GroupReplyStatus::Error,
-              Some(String::new()),
-              Some(Some(err)),
-              true,
-            )
-            .await;
-          return None;
-        }
-      };
-
-    self
-      .prepare_group_member_thread(group_id, member_key, &wv)
-      .await;
-
-    {
-      Self::wake_and_settle_group_webview(&wv).await;
-
-      let Some((_, _, prompt_text, mut fingerprint, mut context_ids)) = self
-        .build_turn_prompt_for_member(
-          group_id,
-          member_key,
-          view_instance_id,
-          msg_id,
-          user_msg_id,
-          raw_user_content,
-          stage_instruction,
-          hop_depth,
-        )
-        .await
-      else {
-        return None;
-      };
-
-      let (adapter, pre_send_norm) = {
-        let locked = self.inner.lock().await;
-        let app_data_dir = locked.app_data_dir.clone();
-        let url_opt = wv.url().ok();
-        let host = url_opt
-          .as_ref()
-          .and_then(|u| u.host_str())
-          .unwrap_or("")
-          .to_string();
-        let pre = url_opt.as_ref().map(Self::normalize_url_for_thread);
-        (
-          site_adapters::resolve_adapter_for_host(&app_data_dir, &host),
-          pre,
-        )
-      };
-
-      let mut effective_prompt_text = prompt_text;
-      if let Some(att) = attachment {
-        let attached_ok = Self::try_attach_file_in_webview(&wv, &adapter, att).await;
-        if !attached_ok {
-          if let Some(fb_stage) = fallback_stage_instruction {
-            if let Some((_, _, fb_prompt, fb_fingerprint, fb_context_ids)) = self
-              .build_turn_prompt_for_member(
-                group_id,
-                member_key,
-                view_instance_id,
-                msg_id,
-                user_msg_id,
-                raw_user_content,
-                Some(fb_stage),
-                hop_depth,
-              )
-              .await
-            {
-              effective_prompt_text = fb_prompt;
-              fingerprint = fb_fingerprint;
-              context_ids = fb_context_ids;
-            }
-          }
-        }
-      } else {
-        let uploads: Vec<crate::protocol_client::DirectUploadAttachment> = self
-          .load_turn_attachments_for_msg(group_id, msg_id, user_msg_id, hop_depth, true)
-          .await
-          .into_iter()
-          .map(|(att, _)| att)
-          .collect();
-        if !uploads.is_empty() {
-          let _ = Self::try_attach_binary_files_in_webview(&wv, &adapter, &uploads).await;
-        }
-      }
-
-      if let Err(error) = self.store_group_submission(
-        group_id, msg_id, None, true, Some(&effective_prompt_text),
-      ).await {
-        self.update_group_message_state(
-          app, group_id, msg_id, GroupReplyStatus::Error, None, Some(Some(error)), true,
-        ).await;
-        return None;
-      }
-      let send_js = build_group_send_js(&adapter, msg_id, &effective_prompt_text);
-      let mut send_res_opt = None;
-      for attempt in 0..24 {
-        let Some(send_res) = Self::eval_json_callback(&wv, &send_js).await else {
-          break;
-        };
-        let ok = send_res.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
-        let status_str = send_res.get("status").and_then(|v| v.as_str()).unwrap_or("error");
-        if ok || status_str != "no_composer" || attempt == 23 {
-          send_res_opt = Some(send_res);
-          break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-      }
-      {
-        let should_refocus_manager = {
-          let locked = self.inner.lock().await;
-          locked.active_slot.is_none() && self.main_window_focused.load(Ordering::Relaxed)
-        };
-        if should_refocus_manager {
-          if let Some(mgr_wv) = app.get_webview("manager") {
-            #[cfg(windows)]
-            platform::focus_desktop_webview(&mgr_wv);
-            #[cfg(not(windows))]
-            let _ = mgr_wv.set_focus();
-          }
-        }
-      }
-      if let Some(send_res) = send_res_opt.filter(|result| result.get("ok").and_then(|v| v.as_bool()) != Some(true)) {
-        let status_str = send_res.get("status").and_then(|v| v.as_str()).unwrap_or("error");
-        if matches!(status_str, "no_composer" | "logged_out" | "needs_auth" | "page_error") {
-          let _ = self.store_group_submission(group_id, msg_id, None, false, None).await;
-        }
-        let err_msg = send_res
-          .get("error")
-          .and_then(|v| v.as_str())
-          .filter(|error| !error.trim().is_empty())
-          .unwrap_or("AccountSendMessagesFailed")
-          .to_string();
-        let final_status = if status_str == "logged_out" || status_str == "needs_auth" {
-          self
-            .apply_logged_out_state(app, member_key.clone(), view_instance_id)
-            .await;
-          GroupReplyStatus::NeedsAuth
-        } else if status_str == "page_error" {
-          self
-            .apply_page_error_state(app, member_key.clone(), view_instance_id, err_msg.clone())
-            .await;
-          GroupReplyStatus::Error
-        } else {
-          GroupReplyStatus::Error
-        };
+    #[cfg(desktop)]
+    let opened = self.ensure_group_member_webview_ready(app, member_key).await;
+    #[cfg(target_os = "android")]
+    let opened = match request {
+      Ok(request) => GroupPage::open(app, request).await.map(|page| (page, GroupPage::VIEW_ID)),
+      Err(err) => Err(err),
+    };
+    let (page, view_instance_id) = match opened {
+      Ok(pair) => pair,
+      Err(err) => {
         self
           .update_group_message_state(
             app,
             group_id,
             msg_id,
-            final_status,
+            GroupReplyStatus::Error,
             Some(String::new()),
-            Some(Some(err_msg)),
+            Some(Some(err)),
             true,
           )
           .await;
         return None;
       }
+    };
 
-      if !self
+    if self.prepare_group_member_thread(group_id, member_key, &page).await {
+      let context = (group_id.to_string(), member_key.clone());
+      let mut locked = self.inner.lock().await;
+      locked.group_context_synced.remove(&context);
+      locked.group_member_context_ids.remove(&context);
+    }
+    page.wait_connected().await;
+
+    let (_, _, mut prompt_text, mut fingerprint, mut context_ids) = self
+      .build_turn_prompt_for_member(
+        group_id,
+        member_key,
+        view_instance_id,
+        msg_id,
+        user_msg_id,
+        raw_user_content,
+        stage_instruction,
+        hop_depth,
+      )
+      .await?;
+
+    let url_before = page.url().await;
+    let adapter = {
+      let app_data_dir = self.inner.lock().await.app_data_dir.clone();
+      let host = url_before.as_ref().and_then(|u| u.host_str()).unwrap_or("");
+      site_adapters::resolve_adapter(&app_data_dir, &member_key.provider_id, host)
+    };
+
+    if let Some(att) = attachment {
+      let file = PageFile {
+        name: att.filename.clone(),
+        mime: att.mime_type.clone(),
+        bytes: att.content.clone().into_bytes(),
+      };
+      let attached = page.attach_files(&adapter, &[file]).await.is_empty();
+      if let Some(fb_stage) = fallback_stage_instruction.filter(|_| !attached) {
+        if let Some((_, _, fb_prompt, fb_fingerprint, fb_context_ids)) = self
+          .build_turn_prompt_for_member(
+            group_id,
+            member_key,
+            view_instance_id,
+            msg_id,
+            user_msg_id,
+            raw_user_content,
+            Some(fb_stage),
+            hop_depth,
+          )
+          .await
+        {
+          prompt_text = fb_prompt;
+          fingerprint = fb_fingerprint;
+          context_ids = fb_context_ids;
+        }
+      }
+    } else {
+      let uploads = self
+        .load_turn_attachments_for_msg(group_id, msg_id, user_msg_id, hop_depth, false)
+        .await;
+      prompt_text = Self::attach_turn_files(&page, &adapter, uploads, prompt_text).await;
+    }
+
+    if let Err(error) = self.store_group_submission(
+      group_id, msg_id, None, true, Some(&prompt_text),
+    ).await {
+      self.update_group_message_state(
+        app, group_id, msg_id, GroupReplyStatus::Error, None, Some(Some(error)), true,
+      ).await;
+      return None;
+    }
+    let send_js = build_group_send_js(&adapter, msg_id, &prompt_text);
+    let mut send_res_opt = None;
+    // The message box can take a while to appear, and some sites check the visitor first.
+    for attempt in 0..40 {
+      let Some(send_res) = page.eval_json(&send_js).await else {
+        break;
+      };
+      let status_str = send_res.get("status").and_then(|v| v.as_str()).unwrap_or("error");
+      if !matches!(status_str, "no_composer" | "human_check") || attempt == 39 {
+        send_res_opt = Some(send_res);
+        break;
+      }
+      if self.group_stop_version(group_id) != stop_ver {
+        let _ = self.store_group_submission(group_id, msg_id, None, false, None).await;
+        return None;
+      }
+      tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    #[cfg(desktop)]
+    {
+      let should_refocus_manager = {
+        let locked = self.inner.lock().await;
+        locked.active_slot.is_none() && self.main_window_focused.load(Ordering::Relaxed)
+      };
+      if should_refocus_manager {
+        if let Some(mgr_wv) = app.get_webview("manager") {
+          #[cfg(windows)]
+          platform::focus_desktop_webview(&mgr_wv);
+          #[cfg(not(windows))]
+          let _ = mgr_wv.set_focus();
+        }
+      }
+    }
+    if let Some(send_res) = send_res_opt.filter(|result| result.get("ok").and_then(|v| v.as_bool()) != Some(true)) {
+      let status_str = send_res.get("status").and_then(|v| v.as_str()).unwrap_or("error");
+      if matches!(status_str, "no_composer" | "human_check" | "logged_out" | "needs_auth" | "page_error") {
+        let _ = self.store_group_submission(group_id, msg_id, None, false, None).await;
+      }
+      if member_key.provider_id.is_custom() && matches!(status_str, "no_composer" | "page_error") {
+        self.forget_group_thread_binding(group_id, member_key).await;
+      }
+      let err_msg = send_res
+        .get("error")
+        .and_then(|v| v.as_str())
+        .filter(|error| !error.trim().is_empty())
+        .unwrap_or("The question could not be sent on the account's page. Open the account to check it, then tap Retry.")
+        .to_string();
+      let final_status = if status_str == "logged_out" || status_str == "needs_auth" {
+        self
+          .apply_logged_out_state(app, member_key.clone(), view_instance_id)
+          .await;
+        GroupReplyStatus::NeedsAuth
+      } else if status_str == "page_error" {
+        self
+          .apply_page_error_state(app, member_key.clone(), view_instance_id, err_msg.clone())
+          .await;
+        GroupReplyStatus::Error
+      } else {
+        GroupReplyStatus::Error
+      };
+      self
         .update_group_message_state(
           app,
           group_id,
           msg_id,
-          GroupReplyStatus::Streaming,
+          final_status,
           Some(String::new()),
-          Some(None),
-          false,
+          Some(Some(err_msg)),
+          true,
         )
-        .await
-      {
+        .await;
+      return None;
+    }
+
+    if !self
+      .update_group_message_state(
+        app,
+        group_id,
+        msg_id,
+        GroupReplyStatus::Streaming,
+        Some(String::new()),
+        Some(None),
+        false,
+      )
+      .await
+    {
+      return None;
+    }
+
+    let poll_js = build_group_poll_js(&adapter, msg_id);
+    let mut last_pushed_text = String::new();
+    let mut poll_eval_misses = 0usize;
+    let mut delivered_context = Some(context_ids);
+    let mut is_conversation_known = false;
+    let mut waiting_since = tokio::time::Instant::now();
+    let mut active_at = waiting_since;
+    while active_at.elapsed() < IDLE_LIMIT && waiting_since.elapsed() < ANSWER_LIMIT {
+      tokio::time::sleep(std::time::Duration::from_millis(450)).await;
+      if self.group_stop_version(group_id) != stop_ver {
         return None;
       }
-
-      let poll_js = build_group_poll_js(&adapter, msg_id);
-      let mut last_pushed_text = String::new();
-      let mut last_pushed_is_transient = false;
-      let mut poll_eval_misses = 0usize;
-      let mut delivered_context = Some(context_ids);
-      for _ in 0..420 {
-        tokio::time::sleep(std::time::Duration::from_millis(450)).await;
-        let res = match Self::eval_json_callback(&wv, &poll_js).await {
-          Some(v) => {
-            poll_eval_misses = 0;
-            v
-          }
-          None => {
-            poll_eval_misses += 1;
-            if app.get_webview(wv.label()).is_some() && poll_eval_misses < 6 {
-              continue;
-            }
-            self.discard_hung_group_webview(app, group_id, member_key).await;
-            self
-              .update_group_message_state(
-                app,
-                group_id,
-                msg_id,
-                GroupReplyStatus::Error,
-                Some(if last_pushed_is_transient {
-                  String::new()
-                } else {
-                  last_pushed_text
-                }),
-                Some(Some("CloseRefresh, ".to_string())),
-                true,
-              )
-              .await;
-            return None;
-          }
-        };
-
-        let state = res.get("state").and_then(|v| v.as_str()).unwrap_or("streaming");
-        let is_transient = res.get("transient").and_then(|v| v.as_bool()).unwrap_or(false);
-        let raw_text = res
-          .get("text")
-          .and_then(|v| v.as_str())
-          .unwrap_or("")
-          .trim()
-          .to_string();
-        let text = if is_transient {
-          raw_text
-        } else {
-          Self::clean_extracted_reply_text(&raw_text)
-        };
-        let err_opt = res
-          .get("error")
-          .and_then(|v| v.as_str())
-          .map(|s| s.trim().to_string())
-          .filter(|s| !s.is_empty());
-        if state == "done" || (!is_transient && !text.is_empty() && state == "streaming") {
-          if let Some(context_ids) = delivered_context.take() {
-            self
-              .record_group_context_delivery(group_id, member_key, msg_id, view_instance_id, fingerprint, context_ids)
-              .await;
-          }
+      let Some(res) = page.eval_json(&poll_js).await else {
+        poll_eval_misses += 1;
+        let lost_reason = page.lost_reason();
+        if lost_reason.is_none() && poll_eval_misses < 6 {
+          continue;
         }
-
-        match state {
-          "stalled_retry" => {
-            self
-              .update_group_message_state(
-                app,
-                group_id,
-                msg_id,
-                GroupReplyStatus::Error,
-                Some(String::new()),
-                Some(Some("SendSend, SwitchAccountRetry".to_string())),
-                true,
-              )
-              .await;
-            return None;
-          }
-          "done" => {
-            let mut final_text = if !text.is_empty() {
-              text
-            } else if !last_pushed_is_transient {
-              last_pushed_text
-            } else {
-              String::new()
-            };
-            if adapter.id == "hark" && !final_text.trim().is_empty() {
-              final_text = self.extract_hark_expanded_card_if_needed(&wv, &final_text).await;
-            }
-            let collected_media: Vec<GroupMediaAttachment> = res
-              .get("media")
-              .and_then(|v| v.as_array())
-              .map(|arr| {
-                arr
-                  .iter()
-                  .filter_map(|item| {
-                    let url = item.get("url")?.as_str()?.trim();
-                    if url.is_empty() {
-                      return None;
-                    }
-                    let mime_type = item
-                      .get("mimeType")
-                      .and_then(|v| v.as_str())
-                      .map(ToString::to_string);
-                    let name = item
-                      .get("name")
-                      .and_then(|v| v.as_str())
-                      .map(ToString::to_string);
-                    let raw_kind = item
-                      .get("kind")
-                      .and_then(|v| v.as_str())
-                      .unwrap_or("file");
-                    let kind = crate::protocol_client::classify_media_kind(
-                      url,
-                      mime_type.as_deref(),
-                      name.as_deref(),
-                    );
-                    let final_kind = if raw_kind != "file" { raw_kind } else { kind };
-                    Some(GroupMediaAttachment {
-                      kind: final_kind.to_string(),
-                      url: url.to_string(),
-                      mime_type,
-                      name,
-                      local_path: None,
-                      text_preview: None,
-                      size_bytes: None,
-                      sync_blob_sha256: None,
-                    })
-                  })
-                  .collect()
-              })
-              .unwrap_or_default();
-            let base_key = base_account_key(member_key);
-            let proxy_url = {
-              let locked = self.inner.lock().await;
-              Self::find_group_member_account_locked(&locked, member_key)
-                .and_then(|acc| Self::resolve_account_effective_proxy(&locked.store, acc).ok().flatten())
-            };
-            let cookie_header = self
-              .read_protocol_cookie_header_for_key(app, &base_key)
-              .await
-              .unwrap_or_default();
-            let (clean_text, cached_media) = self
-              .process_reply_text_and_media(
-                final_text,
-                collected_media,
-                &base_key.provider_id,
-                proxy_url.as_ref(),
-                &cookie_header,
-              )
-              .await;
-            if !cached_media.is_empty() {
-              self
-                .update_group_message_media(app, group_id, msg_id, cached_media)
-                .await;
-            }
-            let updated_done = self
-              .update_group_message_state(
-                app,
-                group_id,
-                msg_id,
-                GroupReplyStatus::Done,
-                Some(clean_text.clone()),
-                Some(None),
-                true,
-              )
-              .await;
-            if !updated_done {
-              return None;
-            }
-            let final_text = clean_text;
-            self
-              .persist_group_thread_binding(
-                app,
-                group_id,
-                member_key,
-                pre_send_norm.as_deref(),
-                &wv,
-                &adapter,
-              )
-              .await;
-            return Some(final_text);
-          }
-          "waiting_approval" => {
-            let ap_val = res.get("approval").cloned().unwrap_or(serde_json::Value::Null);
-            let kind = ap_val
-              .get("kind")
-              .and_then(|v| v.as_str())
-              .unwrap_or("webview_click")
-              .to_string();
-            let input_mode = ap_val
-              .get("inputMode")
-              .and_then(|v| v.as_str())
-              .map(ToString::to_string);
-            let input_placeholder = ap_val
-              .get("inputPlaceholder")
-              .and_then(|v| v.as_str())
-              .map(ToString::to_string);
-            let summary = ap_val
-              .get("summary")
-              .and_then(|v| v.as_str())
-              .map(|s| s.trim().to_string())
-              .filter(|s| !s.is_empty())
-              .unwrap_or_else(|| "Continue".to_string());
-            let mut options: Vec<DirectApprovalOption> = ap_val
-              .get("options")
-              .and_then(|v| v.as_array())
-              .map(|arr| {
-                arr
-                  .iter()
-                  .filter_map(|o| {
-                    Some(DirectApprovalOption {
-                      label: o.get("label")?.as_str()?.to_string(),
-                      decision: o.get("decision")?.as_str()?.to_string(),
-                      destructive: o.get("destructive").and_then(|v| v.as_bool()).unwrap_or(false),
-                    })
-                  })
-                  .collect()
-              })
-              .unwrap_or_default();
-            if options.is_empty() {
-              options.push(DirectApprovalOption {
-                label: "Continue".to_string(),
-                decision: "click:allow".to_string(),
-                destructive: false,
-              });
-            }
-            let partial_opt = if !text.is_empty() {
-              Some(text.clone())
-            } else if !last_pushed_is_transient && !last_pushed_text.is_empty() {
-              Some(last_pushed_text.clone())
-            } else {
-              None
-            };
-            let req = DirectApprovalRequest {
-              provider: kind.clone(),
-              approval_id: msg_id.to_string(),
-              conversation_id: None,
-              dispatch_id: None,
-              display_hint: None,
-              message_revision: None,
-              allow_always_scope: None,
-              input_mode,
-              input_placeholder,
-              summary,
-              options,
-            };
-            let (tx, rx) = tokio::sync::oneshot::channel::<(String, Option<String>)>();
-            if let Ok(mut map) = self.group_webview_interactions.lock() {
-              map.insert(msg_id.to_string(), tx);
-            }
-            let updated_wait = self
-              .update_group_message_approval_state(
-                app,
-                group_id,
-                msg_id,
-                GroupReplyStatus::WaitingApproval,
-                partial_opt,
-                Some(None),
-                Some(Some(req)),
-                true,
-              )
-              .await;
-            if !updated_wait {
-              if let Ok(mut map) = self.group_webview_interactions.lock() {
-                map.remove(msg_id);
-              }
-              return None;
-            }
-            let wait_res = tokio::time::timeout(std::time::Duration::from_secs(600), rx).await;
-            if let Ok(mut map) = self.group_webview_interactions.lock() {
-              map.remove(msg_id);
-            }
-            match wait_res {
-              Ok(Ok((decision, input_text))) => {
-                if kind == "webview_input" && decision == "deny" {
-                  self
-                    .update_group_message_state(
-                      app,
-                      group_id,
-                      msg_id,
-                      GroupReplyStatus::Error,
-                      None,
-                      Some(Some("Cancel".to_string())),
-                      true,
-                    )
-                    .await;
-                  return None;
-                }
-                let act_js = build_webview_interaction_js(&kind, &decision, input_text.as_deref());
-                let _ = Self::eval_json_callback(&wv, &act_js).await;
-                self
-                  .update_group_message_state(
-                    app,
-                    group_id,
-                    msg_id,
-                    GroupReplyStatus::Streaming,
-                    None,
-                    Some(None),
-                    false,
-                  )
-                  .await;
-                tokio::time::sleep(std::time::Duration::from_millis(700)).await;
-                continue;
-              }
-              _ => {
-                self
-                  .update_group_message_state(
-                    app,
-                    group_id,
-                    msg_id,
-                    GroupReplyStatus::Error,
-                    None,
-                    Some(Some("Needs InteractionTimeout, RetryWeb".to_string())),
-                    true,
-                  )
-                  .await;
-                return None;
-              }
-            }
-          }
-          "needs_auth" => {
-            let final_text = if !text.is_empty() {
-              text
-            } else if !last_pushed_is_transient {
-              last_pushed_text
-            } else {
-              String::new()
-            };
-            self
-              .update_group_message_state(
-                app,
-                group_id,
-                msg_id,
-                GroupReplyStatus::NeedsAuth,
-                Some(final_text),
-                Some(Some(
-                  err_opt.unwrap_or_else(|| ", AccountAllow".to_string()),
-                )),
-                true,
-              )
-              .await;
-            return None;
-          }
-          "error" => {
-            let final_text = if !text.is_empty() {
-              text
-            } else if !last_pushed_is_transient {
-              last_pushed_text
-            } else {
-              String::new()
-            };
-            self
-              .update_group_message_state(
-                app,
-                group_id,
-                msg_id,
-                GroupReplyStatus::Error,
-                Some(final_text),
-                Some(Some(err_opt.unwrap_or_else(|| "Failed".to_string()))),
-                true,
-              )
-              .await;
-            return None;
-          }
-          _ => {
-            if !is_transient && !text.is_empty() && text != last_pushed_text {
-              last_pushed_text = text.clone();
-              last_pushed_is_transient = false;
-              if !self
-                .update_group_message_state(
-                  app,
-                  group_id,
-                  msg_id,
-                  GroupReplyStatus::Streaming,
-                  Some(text),
-                  None,
-                  false,
-                )
-                .await
-              {
-                return None;
-              }
-            }
-          }
-        }
-      }
-
-      if !last_pushed_text.is_empty() && !last_pushed_is_transient {
+        #[cfg(desktop)]
+        self.discard_hung_group_webview(app, group_id, member_key).await;
         self
           .update_group_message_state(
             app,
@@ -2464,22 +2025,344 @@ impl SessionManager {
             msg_id,
             GroupReplyStatus::Error,
             Some(last_pushed_text),
-            Some(Some("Done, Sync".to_string())),
+            Some(Some(lost_reason.unwrap_or_else(|| "The account's page stopped responding. Tap Retry.".to_string()))),
             true,
           )
           .await;
         return None;
+      };
+      poll_eval_misses = 0;
+      if !is_conversation_known {
+        is_conversation_known = self
+          .remember_group_conversation(app, group_id, member_key, &adapter, url_before.as_ref(), &page)
+          .await;
+      }
+
+      let state = res.get("state").and_then(|v| v.as_str()).unwrap_or("streaming");
+      // A transient text is only a progress line of the site, like "Searching…".
+      let is_transient = res.get("transient").and_then(|v| v.as_bool()).unwrap_or(false);
+      let text = if is_transient {
+        String::new()
+      } else {
+        Self::clean_extracted_reply_text(res.get("text").and_then(|v| v.as_str()).unwrap_or("").trim())
+      };
+      if res.get("busy").and_then(|v| v.as_bool()) == Some(true) || (!text.is_empty() && text != last_pushed_text) {
+        active_at = tokio::time::Instant::now();
+      }
+      let err_opt = res
+        .get("error")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+      if state == "done" || (!text.is_empty() && state == "streaming") {
+        if let Some(context_ids) = delivered_context.take() {
+          self
+            .record_group_context_delivery(group_id, member_key, msg_id, view_instance_id, fingerprint, context_ids)
+            .await;
+        }
+      }
+
+      match state {
+        "stalled_retry" => {
+          self
+            .update_group_message_state(
+              app,
+              group_id,
+              msg_id,
+              GroupReplyStatus::Error,
+              Some(String::new()),
+              Some(Some("The question was written into the account's page but the site did not send it. Open the account to check it, then tap Retry.".to_string())),
+              true,
+            )
+            .await;
+          return None;
+        }
+        "done" => {
+          let mut final_text = if text.is_empty() { last_pushed_text } else { text };
+          if adapter.id == "hark" && !final_text.trim().is_empty() {
+            final_text = self.extract_hark_expanded_card_if_needed(&page, &final_text).await;
+          }
+          self
+            .remember_group_conversation(app, group_id, member_key, &adapter, url_before.as_ref(), &page)
+            .await;
+          // The phone needs the room for the next member; what is left to do needs no page.
+          drop(page);
+          let collected_media: Vec<GroupMediaAttachment> = res
+            .get("media")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+              arr
+                .iter()
+                .filter_map(|item| {
+                  let url = item.get("url")?.as_str()?.trim();
+                  if url.is_empty() {
+                    return None;
+                  }
+                  let mime_type = item
+                    .get("mimeType")
+                    .and_then(|v| v.as_str())
+                    .map(ToString::to_string);
+                  let name = item
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .map(ToString::to_string);
+                  let raw_kind = item
+                    .get("kind")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("file");
+                  let kind = crate::protocol_client::classify_media_kind(
+                    url,
+                    mime_type.as_deref(),
+                    name.as_deref(),
+                  );
+                  let final_kind = if raw_kind != "file" { raw_kind } else { kind };
+                  Some(GroupMediaAttachment {
+                    kind: final_kind.to_string(),
+                    url: url.to_string(),
+                    mime_type,
+                    name,
+                    local_path: None,
+                    text_preview: None,
+                    size_bytes: None,
+                    sync_blob_sha256: None,
+                  })
+                })
+                .collect()
+            })
+            .unwrap_or_default();
+          let base_key = base_account_key(member_key);
+          let proxy_url = {
+            let locked = self.inner.lock().await;
+            Self::find_group_member_account_locked(&locked, member_key)
+              .and_then(|acc| Self::resolve_account_effective_proxy(&locked.store, acc).ok().flatten())
+          };
+          let cookie_header = self
+            .read_protocol_cookie_header_for_key(app, &base_key)
+            .await
+            .unwrap_or_default();
+          let (clean_text, cached_media) = self
+            .process_reply_text_and_media(
+              final_text,
+              collected_media,
+              &base_key.provider_id,
+              proxy_url.as_ref(),
+              &cookie_header,
+            )
+            .await;
+          if !cached_media.is_empty() {
+            self
+              .update_group_message_media(app, group_id, msg_id, cached_media)
+              .await;
+          }
+          let updated_done = self
+            .update_group_message_state(
+              app,
+              group_id,
+              msg_id,
+              GroupReplyStatus::Done,
+              Some(clean_text.clone()),
+              Some(None),
+              true,
+            )
+            .await;
+          return updated_done.then_some(clean_text);
+        }
+        "waiting_approval" => {
+          let ap_val = res.get("approval").cloned().unwrap_or(serde_json::Value::Null);
+          let kind = ap_val
+            .get("kind")
+            .and_then(|v| v.as_str())
+            .unwrap_or("webview_click")
+            .to_string();
+          let input_mode = ap_val
+            .get("inputMode")
+            .and_then(|v| v.as_str())
+            .map(ToString::to_string);
+          let input_placeholder = ap_val
+            .get("inputPlaceholder")
+            .and_then(|v| v.as_str())
+            .map(ToString::to_string);
+          let summary = ap_val
+            .get("summary")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "Continue".to_string());
+          let mut options: Vec<DirectApprovalOption> = ap_val
+            .get("options")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+              arr
+                .iter()
+                .filter_map(|o| {
+                  Some(DirectApprovalOption {
+                    label: o.get("label")?.as_str()?.to_string(),
+                    decision: o.get("decision")?.as_str()?.to_string(),
+                    destructive: o.get("destructive").and_then(|v| v.as_bool()).unwrap_or(false),
+                  })
+                })
+                .collect()
+            })
+            .unwrap_or_default();
+          if options.is_empty() {
+            options.push(DirectApprovalOption {
+              label: "Continue".to_string(),
+              decision: "click:allow".to_string(),
+              destructive: false,
+            });
+          }
+          let partial_opt = if !text.is_empty() {
+            Some(text)
+          } else {
+            Some(last_pushed_text.clone()).filter(|pushed| !pushed.is_empty())
+          };
+          let req = DirectApprovalRequest {
+            provider: kind.clone(),
+            approval_id: msg_id.to_string(),
+            conversation_id: None,
+            dispatch_id: None,
+            display_hint: None,
+            message_revision: None,
+            allow_always_scope: None,
+            input_mode,
+            input_placeholder,
+            summary,
+            options,
+          };
+          let (tx, rx) = tokio::sync::oneshot::channel::<(String, Option<String>)>();
+          if let Ok(mut map) = self.group_webview_interactions.lock() {
+            map.insert(msg_id.to_string(), tx);
+          }
+          let updated_wait = self
+            .update_group_message_approval_state(
+              app,
+              group_id,
+              msg_id,
+              GroupReplyStatus::WaitingApproval,
+              partial_opt,
+              Some(None),
+              Some(Some(req)),
+              true,
+            )
+            .await;
+          if !updated_wait {
+            if let Ok(mut map) = self.group_webview_interactions.lock() {
+              map.remove(msg_id);
+            }
+            return None;
+          }
+          let wait_res = tokio::time::timeout(std::time::Duration::from_secs(600), rx).await;
+          if let Ok(mut map) = self.group_webview_interactions.lock() {
+            map.remove(msg_id);
+          }
+          match wait_res {
+            Ok(Ok((decision, input_text))) => {
+              if kind == "webview_input" && decision == "deny" {
+                self
+                  .update_group_message_state(
+                    app,
+                    group_id,
+                    msg_id,
+                    GroupReplyStatus::Error,
+                    None,
+                    Some(Some("You cancelled this question. Tap Retry to ask again.".to_string())),
+                    true,
+                  )
+                  .await;
+                return None;
+              }
+              let act_js = build_webview_interaction_js(&kind, &decision, input_text.as_deref());
+              let _ = page.eval_json(&act_js).await;
+              self
+                .update_group_message_state(
+                  app,
+                  group_id,
+                  msg_id,
+                  GroupReplyStatus::Streaming,
+                  None,
+                  Some(None),
+                  false,
+                )
+                .await;
+              tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+              waiting_since = tokio::time::Instant::now();
+              active_at = waiting_since;
+              continue;
+            }
+            _ => {
+              self
+                .update_group_message_state(
+                  app,
+                  group_id,
+                  msg_id,
+                  GroupReplyStatus::Error,
+                  None,
+                  Some(Some("The site waited 10 minutes for your answer. Tap Retry to ask again.".to_string())),
+                  true,
+                )
+                .await;
+              return None;
+            }
+          }
+        }
+        "needs_auth" | "error" => {
+          if res.get("refused").and_then(|v| v.as_bool()) == Some(true) {
+            // The site turned the question down, so nothing is left to confirm.
+            let _ = self.store_group_submission(group_id, msg_id, None, false, None).await;
+          }
+          let (status, default_error) = if state == "needs_auth" {
+            (GroupReplyStatus::NeedsAuth, "This account is asking for a permission. Open it and answer, then tap Retry.")
+          } else {
+            (GroupReplyStatus::Error, "The account's page reported an error. Open the account to check it, then tap Retry.")
+          };
+          self
+            .update_group_message_state(
+              app,
+              group_id,
+              msg_id,
+              status,
+              Some(if text.is_empty() { last_pushed_text } else { text }),
+              Some(Some(err_opt.unwrap_or_else(|| default_error.to_string()))),
+              true,
+            )
+            .await;
+          return None;
+        }
+        _ => {
+          if !text.is_empty() && text != last_pushed_text {
+            last_pushed_text = text.clone();
+            if !self
+              .update_group_message_state(
+                app,
+                group_id,
+                msg_id,
+                GroupReplyStatus::Streaming,
+                Some(text),
+                None,
+                false,
+              )
+              .await
+            {
+              return None;
+            }
+          }
+        }
       }
     }
 
+    let error = if last_pushed_text.is_empty() {
+      "The site did not answer in time. Open the account to check it, then tap Retry."
+    } else {
+      "The answer was not finished in time. Tap \"Sync reply\" to read it again."
+    };
     self
       .update_group_message_state(
         app,
         group_id,
         msg_id,
         GroupReplyStatus::Error,
-        Some(String::new()),
-        Some(Some("Timeout, SwitchAccount".to_string())),
+        Some(last_pushed_text),
+        Some(Some(error.to_string())),
         true,
       )
       .await;
@@ -2549,25 +2432,25 @@ impl SessionManager {
     let mut parts = Vec::new();
     let stage_label = if is_return {
       parts.push(format!(
-        "[]Relay'{}' {}/{} ",
+        "Sent back to you. Relay \"{}\", step {} of {}.",
         tpl.name, step_no, total
       ));
       format!("·{} {}/{}", tpl.name, step_no, total)
     } else {
       parts.push(format!(
-        "Relay'{}' {}/{} ",
+        "Relay \"{}\", step {} of {}.",
         tpl.name, step_no, total
       ));
       format!("·{} {}/{}", tpl.name, step_no, total)
     };
     if !step.stage_prompt.trim().is_empty() {
-      parts.push(format!(": {}", step.stage_prompt.trim()));
+      parts.push(format!("What to do: {}", step.stage_prompt.trim()));
     }
     if !step.expected_deliverable.trim().is_empty() {
-      parts.push(format!(": {}", step.expected_deliverable.trim()));
+      parts.push(format!("Expected result: {}", step.expected_deliverable.trim()));
     }
     if is_return {
-      parts.push("Done @ Members, ContinueRelay. ".to_string());
+      parts.push("When you are done, mention the next member with @ so the relay can go on.".to_string());
     }
     (step_idx as u8, stage_label, parts.join("\n"))
   }
@@ -2579,13 +2462,11 @@ impl SessionManager {
   ) -> String {
     let snippet: String = reply_text.trim().chars().take(2000).collect();
     let body = if snippet.is_empty() && !deliverables.is_empty() {
-      "(, )".to_string()
+      "(no text, only the files below)".to_string()
     } else {
       snippet
     };
-    let mut prompt = format!(
-      "Relay'{speaker_alias}': \n{body}"
-    );
+    let mut prompt = format!("{speaker_alias} passed this on to you:\n{body}");
     if !deliverables.is_empty() {
       let lines: Vec<String> = deliverables
         .iter()
@@ -2598,7 +2479,7 @@ impl SessionManager {
           }
         })
         .collect();
-      prompt.push_str("\n\n[]\n");
+      prompt.push_str("\n\n[Files and links]\n");
       prompt.push_str(&lines.join("\n"));
     }
     prompt
@@ -2617,7 +2498,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "Group chat".to_string())?;
+        .ok_or_else(|| "This group chat no longer exists.".to_string())?;
       let prev_messages = locked.store.group_chats[g_idx].messages.clone();
       let prev_cards = locked.store.group_chats[g_idx].task_cards.clone();
       let ts = now_ms();
@@ -2770,36 +2651,30 @@ impl SessionManager {
   ) -> (String, Option<String>, Option<GroupAttachment>) {
     let is_hark = member_key.provider_id.is_hark();
     if completed.is_empty() {
-      let instruction = if is_hark {
-        "'', , . "
-      } else {
-        "''. "
-      };
-      return (instruction.to_string(), None, None);
+      return ("Write the first draft of the answer. Others will review it after you.".to_string(), None, None);
     }
 
     let full_prev_summary = completed
       .iter()
       .enumerate()
       .map(|(index, (speaker, text))| {
-        let clean_label = if is_hark {
-          format!("{}", index + 1)
-        } else if speaker.contains('@') {
-          format!("{}Draft", index + 1)
+        let clean_label = if is_hark || speaker.contains('@') {
+          format!("Answer {}", index + 1)
         } else {
-          format!("({speaker})")
+          format!("Answer {} ({speaker})", index + 1)
         };
         format!("### {clean_label}\n{}", text.trim())
       })
       .collect::<Vec<_>>()
       .join("\n\n");
     let is_final = stage_label == Some("Final draft");
-    let format_with_body = |body: &str| match (is_hark, is_final) {
-      (true, true) => format!(", Me, , : \n{body}"),
-      (true, false) => format!(", Me, , , : \n{body}"),
-      (false, true) => format!("Draft, : \n{body}"),
-      (false, false) => format!("Draft, , : \n{body}"),
+    let task = if is_final {
+      "Write the final answer. Use what is right in the draft and the review, correct what is wrong, and give one \
+       complete answer without describing the review."
+    } else {
+      "Review the draft. Say what is wrong, missing or unclear, and how to fix it."
     };
+    let format_with_body = |body: &str| format!("{task}\n\n{body}");
 
     let char_count = full_prev_summary.chars().count();
     if member_key.provider_id.is_external() || char_count <= REVIEW_INLINE_CHAR_LIMIT {
@@ -2807,15 +2682,10 @@ impl SessionManager {
     }
 
     let filename = format!("review-stage-{}.md", completed.len());
-    let attachment_note = match (is_hark, is_final) {
-      (true, true) => format!("Me `{filename}` (), Me, , . "),
-      (true, false) => format!("Me `{filename}` (), Me, , , . "),
-      (false, true) => format!("Attachment `{filename}` Draft, . "),
-      (false, false) => format!("Attachment `{filename}` , , , . "),
-    };
+    let attachment_note = format!("{task}\n\nThe answers so far are in the attached file `{filename}`.");
     let mut fallback_body: String = full_prev_summary.chars().take(REVIEW_FALLBACK_CHAR_LIMIT).collect();
     if char_count > REVIEW_FALLBACK_CHAR_LIMIT {
-      fallback_body.push_str("\n...()");
+      fallback_body.push_str("\n… (shortened)");
     }
     (
       attachment_note,
@@ -2910,7 +2780,7 @@ impl SessionManager {
               rem_msg_id,
               GroupReplyStatus::Error,
               None,
-              Some(Some("ReviewDone, ".to_string())),
+              Some(Some(REVIEW_STEP_WAITS.to_string())),
               true,
             )
             .await;
@@ -2957,7 +2827,7 @@ impl SessionManager {
     let stage_hint = if let Some(instr) = task_instruction.filter(|s| !s.trim().is_empty()) {
       Some(instr)
     } else if hop_depth > 0 {
-      Some(format!("A2A Relay {hop_depth} "))
+      Some(format!("This is step {hop_depth} of a relay: carry on from the last reply."))
     } else {
       None
     };
@@ -3006,7 +2876,7 @@ impl SessionManager {
                 let err_reason = if msg_status == GroupReplyStatus::WaitingApproval {
                   "".to_string()
                 } else {
-                  msg_err.unwrap_or_else(|| "MembersFailed".to_string())
+                  msg_err.unwrap_or_else(|| "This member could not answer.".to_string())
                 };
                 if has_other_active_branch {
                   if g.task_cards[c_idx].last_error.is_none() {
@@ -3326,7 +3196,7 @@ impl SessionManager {
             } else if has_other_unresolved_err {
               card.status = GroupTaskCardStatus::Blocked;
               if card.last_error.is_none() {
-                card.last_error = Some("ParallelFailedMessages".to_string());
+                card.last_error = Some("Another answer in this round failed.".to_string());
               }
             } else if is_nudge_turn {
               let explicit_done = ["Done", "AllDone", "Done", "Done"]

@@ -81,37 +81,37 @@ impl SessionManager {
           .iter()
           .any(|e| e.account_key() == key)
         {
-          return Err(" API/CLI MembersRemove".to_string());
+          return Err("This API or CLI member was removed.".to_string());
         }
         members.push(key);
         continue;
       }
       let Some(acc) = Self::find_group_member_account_locked(locked, &key) else {
-        return Err("AccountRemove".to_string());
+        return Err("This account was removed from the app.".to_string());
       };
       if acc.auth_state == AuthState::LoggedOut {
-        return Err(format!("Account'{}'Sign Out, Group chat", acc.alias));
+        return Err(format!("Account '{}' is signed out, so it can't join the group.", acc.alias));
       }
       let already_member = allowed_existing.is_some_and(|ex| ex.contains(&key));
       if !already_member && !Self::is_account_group_eligible(acc, now) {
         return Err(format!(
-          "Account'{}'DoneSign In(Sign-in)",
+          "Account '{}' is not signed in yet. Sign in first.",
           acc.alias
         ));
       }
       if let Some(role_uid) = cue_role_uid_from_key(&key) {
         if !already_member && !acc.cue_agents.iter().any(|p| p.agent_uid == role_uid) {
-          return Err(format!("Account'{}' Cue Role", acc.alias));
+          return Err(format!("Account '{}' does not have this Cue role any more.", acc.alias));
         }
       }
       members.push(key);
     }
 
     if members.is_empty() {
-      return Err(" 1 Members".to_string());
+      return Err("Choose at least one member.".to_string());
     }
     if members.len() > MAX_GROUP_MEMBERS {
-      return Err(format!("Group chat {} Members", MAX_GROUP_MEMBERS));
+      return Err(format!("A group can have up to {} members.", MAX_GROUP_MEMBERS));
     }
     Ok(members)
   }
@@ -474,7 +474,7 @@ impl SessionManager {
             .iter()
             .find(|g| &g.id == gid)
             .cloned()
-            .ok_or_else(|| "Group chat".to_string())?;
+            .ok_or_else(|| "This group chat no longer exists.".to_string())?;
           Some(found)
         }
         None => locked.store.group_chats.first().cloned(),
@@ -500,10 +500,10 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let clean_name = name.trim();
     if clean_name.is_empty() {
-      return Err("Group name".to_string());
+      return Err("Enter a group name.".to_string());
     }
     if clean_name.chars().count() > 32 {
-      return Err("Group name 32 ".to_string());
+      return Err("A group name can have up to 32 characters.".to_string());
     }
 
     let next_seq = self.current_seq.fetch_add(1, Ordering::SeqCst) + 1;
@@ -568,10 +568,10 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let clean_name = name.trim();
     if clean_name.is_empty() {
-      return Err("Group name".to_string());
+      return Err("Enter a group name.".to_string());
     }
     if clean_name.chars().count() > 32 {
-      return Err("Group name 32 ".to_string());
+      return Err("A group name can have up to 32 characters.".to_string());
     }
 
     let (snap, active_name) = {
@@ -581,7 +581,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "Group chat".to_string())?;
+        .ok_or_else(|| "This group chat no longer exists.".to_string())?;
       let existing_members = locked.store.group_chats[idx].members.clone();
       let valid_members =
         Self::normalize_group_members(&locked, members, Some(&existing_members))?;
@@ -689,7 +689,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "Group chat".to_string())?;
+      .ok_or_else(|| "This group chat no longer exists.".to_string())?;
     let members = locked.store.group_chats[idx].members.clone();
 
     let prev_ctx = locked.store.group_chats[idx].shared_context.clone();
@@ -774,7 +774,7 @@ impl SessionManager {
   ) -> Result<ManagerSnapshot, String> {
     let clean_snippet = snippet.trim();
     if clean_snippet.is_empty() {
-      return Err("".to_string());
+      return Err("There is no text to save.".to_string());
     }
 
     let mut locked = self.inner.lock().await;
@@ -783,7 +783,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "Group chat".to_string())?;
+      .ok_or_else(|| "This group chat no longer exists.".to_string())?;
 
     let prev = locked.store.group_chats[idx].shared_context.clone();
     let combined = if prev.trim().is_empty() {
@@ -827,7 +827,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "Group chat".to_string())?;
+        .ok_or_else(|| "This group chat no longer exists.".to_string())?;
       let removed = locked.store.group_chats.remove(idx);
       if let Err(err) = locked.persist_metadata() {
         locked.store.group_chats.insert(idx, removed);
@@ -1209,14 +1209,14 @@ impl SessionManager {
   }
 
   pub async fn delete_external_agent(&self, id: String) -> Result<ManagerSnapshot, String> {
-    let norm_id = normalize_uuid(&id).ok_or_else(|| "Members ID ".to_string())?;
+    let norm_id = normalize_uuid(&id).ok_or_else(|| "This member no longer exists.".to_string())?;
     let mut locked = self.inner.lock().await;
     let pos = locked
       .store
       .external_agents
       .iter()
       .position(|e| e.id == norm_id)
-      .ok_or_else(|| "Members".to_string())?;
+      .ok_or_else(|| "This member no longer exists.".to_string())?;
     let removed_key = locked.store.external_agents[pos].account_key();
     let previous = locked.store.clone();
 
@@ -1264,7 +1264,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "Group chat".to_string())?;
+      .ok_or_else(|| "This group chat no longer exists.".to_string())?;
     let prev_mode = locked.store.group_chats[idx].workflow_mode;
     let prev_hops = locked.store.group_chats[idx].max_relay_hops;
     let prev_commander = locked.store.group_chats[idx].commander.clone();
@@ -1319,14 +1319,14 @@ impl SessionManager {
     member: AccountKey,
   ) -> Result<ManagerSnapshot, String> {
     let target_key = Self::normalize_group_member_key(&member)
-      .ok_or_else(|| "Members".to_string())?;
+      .ok_or_else(|| "This member no longer exists.".to_string())?;
     let mut locked = self.inner.lock().await;
     let idx = locked
       .store
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "Group chat".to_string())?;
+      .ok_or_else(|| "This group chat no longer exists.".to_string())?;
     let prev_bindings = locked.store.group_chats[idx].thread_bindings.clone();
     locked.store.group_chats[idx]
       .thread_bindings
@@ -1381,7 +1381,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "Group chat".to_string())?;
+      .ok_or_else(|| "This group chat no longer exists.".to_string())?;
     let prev = std::mem::take(&mut locked.store.group_chats[idx].messages);
     if let Err(err) = locked.persist_metadata() {
       locked.store.group_chats[idx].messages = prev;
@@ -1416,7 +1416,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "Group chat".to_string())?;
+      .ok_or_else(|| "This group chat no longer exists.".to_string())?;
     if locked.store.group_chats[idx].messages.iter().any(|m| {
       matches!(
         m.status,
@@ -1426,7 +1426,7 @@ impl SessionManager {
           | GroupReplyStatus::WaitingApproval
       )
     }) {
-      return Err("Members, DoneNew topic".to_string());
+      return Err("Some members are still answering. Wait for them or stop them, then start a new topic.".to_string());
     }
     let prev_msgs = std::mem::take(&mut locked.store.group_chats[idx].messages);
     let prev_bindings = std::mem::take(&mut locked.store.group_chats[idx].thread_bindings);
@@ -1613,7 +1613,7 @@ impl SessionManager {
 
     if usable.is_empty() {
       return Err(format!(
-        "'{channel_label}'AccountUsed upNeeds approval, Switch"
+        "No '{channel_label}' account is free. They are used up, signed out or waiting for approval."
       ));
     }
 
@@ -1696,7 +1696,7 @@ impl SessionManager {
     };
 
     if has_inline_mentions && explicit_targets.is_empty() {
-      return Err(" @MembersSigned out, ".to_string());
+      return Err("The members you mentioned with @ are signed out or switched off.".to_string());
     }
 
     let mut parsed_channels: Vec<ProviderId> = Vec::new();
@@ -1736,7 +1736,7 @@ impl SessionManager {
 
     if explicit_targets.is_empty() && auto_targets.is_empty() {
       if !requested_keys.is_empty() {
-        return Err(" @MembersSigned out, ".to_string());
+        return Err("The members you mentioned with @ are signed out or switched off.".to_string());
       }
       let group = locked
         .store
@@ -1814,17 +1814,17 @@ impl SessionManager {
           continue;
         }
         if att.data_base64.len() > 70_000_000 {
-          return Err(format!("'{}' 50MB Limit", att.name));
+          return Err(format!("'{}' is larger than 50 MB.", att.name));
         }
       }
       if trimmed.is_empty() && atts.is_empty() {
-        return Err("Send".to_string());
+        return Err("Write a message or add a file first.".to_string());
       }
       if trimmed.chars().count() > 60000 {
-        return Err("Group chatMessages 60000 ".to_string());
+        return Err("A group message can have up to 60,000 characters.".to_string());
       }
       let effective_raw_content = if trimmed.is_empty() {
-        "MeAttachment. ".to_string()
+        "Please look at the attached files.".to_string()
       } else {
         trimmed.clone()
       };
@@ -1840,18 +1840,18 @@ impl SessionManager {
       let (snap, user_msg_id, workflow_mode, dispatch_jobs) = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err(" UUID , Messages".to_string());
+          return Err("Two accounts have the same ID. Fix that in the account list first, then try again.".to_string());
         }
         let g_idx = locked
           .store
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "Group chat".to_string())?;
+          .ok_or_else(|| "This group chat no longer exists.".to_string())?;
 
         let eligible_members = Self::collect_group_eligible_members_locked(&locked, g_idx);
         if eligible_members.is_empty() {
-          return Err("MessagesMembers(MembersSign InConfigureStatus)".to_string());
+          return Err("No member of this group can answer. Check that their accounts are signed in and switched on.".to_string());
         }
 
         let ts = now_ms();
@@ -1866,7 +1866,7 @@ impl SessionManager {
               .iter()
               .find(|t| t.id == tid)
               .cloned()
-              .ok_or_else(|| "Relay".to_string())?;
+              .ok_or_else(|| "This relay template no longer exists.".to_string())?;
             Some(found)
           } else {
             None
@@ -1885,7 +1885,7 @@ impl SessionManager {
             .first()
             .map(|st| st.member.clone())
             .filter(|m| eligible_members.iter().any(|(em, _)| em == m))
-            .ok_or_else(|| "Relay 1 MembersGroup chat, Sign InStatusUpdate Template".to_string())?;
+            .ok_or_else(|| "The first member of this relay template is signed out or not in the group. Update the template.".to_string())?;
           Some(vec![step0_member])
         } else {
           target_members
@@ -2374,12 +2374,12 @@ impl SessionManager {
   ) -> Result<(), String> {
     let mut locked = self.inner.lock().await;
     let group_index = locked.store.group_chats.iter().position(|group| group.id == group_id)
-      .ok_or_else(|| "".to_string())?;
+      .ok_or_else(|| "This message no longer exists.".to_string())?;
     let message_index = locked.store.group_chats[group_index].messages.iter()
       .position(|message| message.id == msg_id)
-      .ok_or_else(|| "".to_string())?;
+      .ok_or_else(|| "This message no longer exists.".to_string())?;
     let task = locked.store.group_chats[group_index].messages[message_index].task.as_mut()
-      .ok_or_else(|| "".to_string())?;
+      .ok_or_else(|| "This message no longer exists.".to_string())?;
     if task.submission_unconfirmed == unconfirmed && task.dot_receipt == receipt
       && task.submitted_prompt.as_deref() == submitted_prompt
     {
@@ -2443,7 +2443,7 @@ impl SessionManager {
       let result = if message.status == GroupReplyStatus::Done {
         Ok(text)
       } else {
-        Err(message.error.clone().unwrap_or_else(|| "MembersDone".to_string()))
+        Err(message.error.clone().unwrap_or_else(|| "This member did not finish.".to_string()))
       };
       let (slot, label) = task.worker_label.clone().unwrap_or_else(|| {
         (crate::group_orchestrator::slot_label(results.len()), message.sender_name.clone())
@@ -2451,7 +2451,7 @@ impl SessionManager {
       results.push((slot, label, result));
     }
     if results.is_empty() {
-      return Err("Members".to_string());
+      return Err("No member has answered yet.".to_string());
     }
     Ok(results)
   }
@@ -2465,21 +2465,21 @@ impl SessionManager {
     let (task, member, text, round, snapshot) = {
       let locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
-        return Err(" UUID , Continue coordination".to_string());
+        return Err("Two accounts have the same ID. Fix that in the account list first, then try again.".to_string());
       }
       let group = locked.store.group_chats.iter().find(|group| group.id == group_id)
-        .ok_or_else(|| "Group chat".to_string())?;
+        .ok_or_else(|| "This group chat no longer exists.".to_string())?;
       let message = group.messages.iter().find(|message| message.id == msg_id)
-        .ok_or_else(|| "".to_string())?;
+        .ok_or_else(|| "This message no longer exists.".to_string())?;
       let (task, member) = message.task.as_deref().zip(message.sender.as_ref())
         .filter(|(task, _)| task.has_dispatch && message.status == GroupReplyStatus::Done)
-        .ok_or_else(|| "".to_string())?;
+        .ok_or_else(|| "There is nothing to continue after this message.".to_string())?;
       let next_round = message.hop_depth + 1;
       let mut next_round_tasks = group.messages.iter().filter(|other| other.hop_depth == next_round)
         .filter_map(|other| other.task.as_deref())
         .filter(|other_task| other_task.user_msg_id == task.user_msg_id);
       if next_round_tasks.clone().any(|task| task.kind == GroupTaskKind::CommanderSummary) {
-        return Err(", Continue".to_string());
+        return Err("This round was already continued.".to_string());
       }
       if next_round_tasks.any(|task| task.kind == GroupTaskKind::CommanderWorker) {
         Self::commander_worker_results(group, &task.user_msg_id, next_round)?;
@@ -2496,6 +2496,12 @@ impl SessionManager {
       ).await;
     });
     Ok(snapshot)
+  }
+
+  /// A review step that only failed because the one before it did. Versions up to 0.9.8 saved the second text.
+  fn is_waiting_review_step(message: &GroupChatMessage) -> bool {
+    message.status == GroupReplyStatus::Error
+      && matches!(message.error.as_deref(), Some(REVIEW_STEP_WAITS | "ReviewDone, "))
   }
 
   pub(super) async fn resume_group_workflow_after_recovery(
@@ -2569,7 +2575,7 @@ impl SessionManager {
                 let alias = Self::resolve_member_alias_locked(&locked, mk)
                   .unwrap_or_else(|| mk.uuid.chars().take(6).collect());
                 completed.push((alias, m.content.clone()));
-              } else if m.status == GroupReplyStatus::Queued {
+              } else if m.status == GroupReplyStatus::Queued || Self::is_waiting_review_step(m) {
                 let Some(ref mk) = m.sender else {
                   continue;
                 };
@@ -2619,6 +2625,11 @@ impl SessionManager {
         completed,
         remaining_jobs,
       }) if !remaining_jobs.is_empty() => {
+        for (_, _, waiting_id, _, _) in &remaining_jobs {
+          self
+            .update_group_message_state(app, group_id, waiting_id, GroupReplyStatus::Queued, None, Some(None), true)
+            .await;
+        }
         tauri::async_runtime::spawn(Arc::clone(self).run_group_review_pipeline_from(
           app.clone(),
           group_id.to_string(),
@@ -2643,7 +2654,7 @@ impl SessionManager {
     let recovery = {
       let locked = self.inner.lock().await;
       if !locked.conflicts.is_empty() {
-        return Err(" UUID , Sync".to_string());
+        return Err("Two accounts have the same ID. Fix that in the account list first, then try again.".to_string());
       }
       locked.store.group_chats.iter().find(|group| group.id == group_id)
         .and_then(|group| group.messages.iter().find(|message| message.id == msg_id))
@@ -2658,13 +2669,13 @@ impl SessionManager {
       return Ok(None);
     };
     let Some(receipt) = task.dot_receipt.as_ref() else {
-      return Err(", SessionConfirm".to_string());
+      return Err("It is not certain that the question arrived. Open the account to check it before you send it again.".to_string());
     };
     let base_key = base_account_key(&member);
     let proxy = {
       let locked = self.inner.lock().await;
       let account = Self::find_group_member_account_locked(&locked, &member)
-        .ok_or_else(|| "Account".to_string())?;
+        .ok_or_else(|| "This account was removed from the app.".to_string())?;
       Self::resolve_account_effective_proxy(&locked.store, account)?
     };
     let cookie = self.read_protocol_cookie_header_for_key(app, &base_key).await.unwrap_or_default();
@@ -2672,22 +2683,22 @@ impl SessionManager {
       &app_data_dir.join("profiles").join(&base_key.uuid), proxy.as_ref(), &cookie, receipt, true,
     ).await;
     let crate::protocol_client::ProtocolOutcome::Ok(response) = response else {
-      return Err(", Retry".to_string());
+      return Err("The answer could not be read. Try again in a moment.".to_string());
     };
     if response.in_progress || response.text.trim().is_empty()
       || (task.await_dispatch && !crate::group_orchestrator::has_complete_dispatch(&response.text))
     {
-      return Err("Back, Sync".to_string());
+      return Err("The answer is not finished yet. Tap Sync reply again in a moment.".to_string());
     }
     let text = Self::clean_extracted_reply_text(&response.text);
     if text.trim().is_empty() {
-      return Err("Back, Sync".to_string());
+      return Err("The answer is not finished yet. Tap Sync reply again in a moment.".to_string());
     }
     let hop_depth = {
       let mut locked = self.inner.lock().await;
       let message = locked.store.group_chats.iter_mut().find(|group| group.id == group_id)
         .and_then(|group| group.messages.iter_mut().find(|message| message.id == msg_id))
-        .ok_or_else(|| "".to_string())?;
+        .ok_or_else(|| "This message no longer exists.".to_string())?;
       if message.task.as_deref() != Some(&task)
         || !matches!(message.status, GroupReplyStatus::Error | GroupReplyStatus::NeedsAuth)
       {
@@ -2731,22 +2742,22 @@ impl SessionManager {
           return Ok(snapshot);
         }
       }
-      let (snap, member_key, task, hop_depth, auto_ch, run_msg_id) = {
+      let (snap, member_key, task, hop_depth, auto_ch, run_msg_id, is_review_step) = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err(" UUID , Retry".to_string());
+          return Err("Two accounts have the same ID. Fix that in the account list first, then try again.".to_string());
         }
         let g_idx = locked
           .store
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "Group chat".to_string())?;
+          .ok_or_else(|| "This group chat no longer exists.".to_string())?;
         let msg_idx = locked.store.group_chats[g_idx]
           .messages
           .iter()
           .position(|m| m.id == msg_id && m.role == "assistant")
-          .ok_or_else(|| "RetryMessages".to_string())?;
+          .ok_or_else(|| "This message no longer exists.".to_string())?;
 
         let target_msg = &locked.store.group_chats[g_idx].messages[msg_idx];
         let summarize_again = target_msg.status == GroupReplyStatus::Done
@@ -2755,15 +2766,15 @@ impl SessionManager {
           target_msg.status,
           GroupReplyStatus::Error | GroupReplyStatus::NeedsAuth
         ) {
-          return Err("RetryFailedSummarize again".to_string());
+          return Err("Only an answer that failed can be asked again.".to_string());
         }
         if !force_retry && target_msg.task.as_ref().is_some_and(|task| task.submission_unconfirmed) {
-          return Err(", SessionConfirm".to_string());
+          return Err("It is not certain that the question arrived. Open the account to check it before you send it again.".to_string());
         }
         let member_key = target_msg
           .sender
           .clone()
-          .ok_or_else(|| "MessagesMembers".to_string())?;
+          .ok_or_else(|| "The app no longer knows who wrote this message.".to_string())?;
         let hop_depth = target_msg.hop_depth;
         let auto_ch = target_msg
           .auto_routed_channel
@@ -2783,7 +2794,7 @@ impl SessionManager {
           })
         };
         if !member_available {
-          return Err("MembersSigned outConfigure, MembersStatus".to_string());
+          return Err("This account is signed out or switched off. Check it, then tap Retry.".to_string());
         }
 
         let group = &locked.store.group_chats[g_idx];
@@ -2791,13 +2802,13 @@ impl SessionManager {
           task.clone()
         } else {
           if target_msg.stage_label.is_some() || hop_depth > 0 {
-            return Err(", ".to_string());
+            return Err("This answer was made by an older version of the app. Send your question again.".to_string());
           }
           let parent = group.messages[..msg_idx].iter().rev().find(|message| message.role == "user")
             .filter(|message| message.targets.contains(&member_key))
-            .ok_or_else(|| "Messages, Send".to_string())?;
+            .ok_or_else(|| "The question for this answer was not found. Send it again.".to_string())?;
           let prompt = if parent.content.trim().is_empty() {
-            "MeAttachment. "
+            "Please look at the attached files."
           } else {
             &parent.content
           };
@@ -2809,7 +2820,8 @@ impl SessionManager {
           task.submitted_prompt = None;
         }
         let stage_label = target_msg.stage_label.as_deref();
-        if task.instruction.is_none() && Self::is_group_review_stage(stage_label) {
+        let is_review_step = Self::is_group_review_stage(stage_label);
+        if is_review_step {
           let mut earlier_stages = group.messages[..msg_idx].iter().filter(|message| {
             Self::is_group_review_stage(message.stage_label.as_deref())
               && message.task.as_ref().is_some_and(|earlier_task| earlier_task.user_msg_id == task.user_msg_id)
@@ -2840,7 +2852,7 @@ impl SessionManager {
                 other.kind == GroupTaskKind::CommanderSummary && other.user_msg_id == task.user_msg_id
               })
           }) {
-            return Err("Summarize again".to_string());
+            return Err("A summary is already being written.".to_string());
           }
           let results = Self::commander_worker_results(group, &task.user_msg_id, hop_depth)?;
           task.instruction = Some(crate::group_orchestrator::build_commander_synthesis_instruction(
@@ -2902,6 +2914,7 @@ impl SessionManager {
           hop_depth,
           auto_ch,
           run_msg_id,
+          is_review_step,
         )
       };
 
@@ -2941,6 +2954,8 @@ impl SessionManager {
           .await;
         if reply.is_some() && task.kind == GroupTaskKind::CommanderSummary {
           let _ = mgr.continue_group_commander(&app_handle, &gid, &mid).await;
+        } else if reply.is_some() && is_review_step {
+          mgr.resume_group_workflow_after_recovery(&app_handle, &gid, &mid).await;
         }
       });
 
@@ -2962,7 +2977,7 @@ impl SessionManager {
     };
     if is_dot_reply {
       return self.recover_unconfirmed_group_reply(app, &group_id, &msg_id).await?
-        .ok_or_else(|| "MessagesSync Dot ".to_string());
+        .ok_or_else(|| "There is nothing new to read for this Dot answer.".to_string());
     }
     let muse_sync_ctx = {
       let mut locked = self.inner.lock().await;
@@ -2987,13 +3002,13 @@ impl SessionManager {
         });
       if let Some((member_key, previous_status, bound_url)) = candidate {
         if !locked.conflicts.is_empty() {
-          return Err(" UUID , Sync".to_string());
+          return Err("Two accounts have the same ID. Fix that in the account list first, then try again.".to_string());
         }
         let acc = Self::find_group_member_account_locked(&locked, &member_key)
-          .ok_or_else(|| "MembersAccount".to_string())?
+          .ok_or_else(|| "This account was removed from the app.".to_string())?
           .clone();
         if acc.auth_state == AuthState::LoggedOut {
-          return Err("MembersSigned out, DoneSign In".to_string());
+          return Err("This account is signed out. Open it and sign in, then tap Retry.".to_string());
         }
         let proxy_url = Self::resolve_account_effective_proxy(&locked.store, &acc)?;
         let app_data_dir = locked.app_data_dir.clone();
@@ -3015,18 +3030,18 @@ impl SessionManager {
         previous_status,
         GroupReplyStatus::Queued | GroupReplyStatus::Sending | GroupReplyStatus::Streaming
       ) {
-        return Err("Messages, ".to_string());
+        return Err("This member is still answering.".to_string());
       }
       let _member_guard = member_lock
         .try_lock()
-        .map_err(|_| "Members, Sync".to_string())?;
+        .map_err(|_| "This member is busy with another message. Try again in a moment.".to_string())?;
       let base_key = base_account_key(&member_key);
       let cookie_header = self
         .read_protocol_cookie_header_for_key(app, &base_key)
         .await
         .unwrap_or_default();
       if cookie_header.trim().is_empty() {
-        return Err(" Muse Sign In Cookie, Account Sign-InStatus".to_string());
+        return Err("Muse sign-in cookies not found. Sign in again or sync your session.".to_string());
       }
       let session_id = bound_url
         .as_deref()
@@ -3084,7 +3099,7 @@ impl SessionManager {
           }
           let final_text = reply.text.trim().to_string();
           if final_text.is_empty() && !has_media {
-            return Err("Muse Sync".to_string());
+            return Err("No finished answer was found in Muse yet.".to_string());
           }
           self
             .update_group_message_state(
@@ -3113,63 +3128,63 @@ impl SessionManager {
         }
       }
     }
-    #[cfg(not(desktop))]
+    #[cfg(not(any(desktop, target_os = "android")))]
     {
       let _ = (app, group_id, msg_id);
-      Err("Group chat".to_string())
+      Err("This answer can't be read again on this device. Tap Retry to ask again.".to_string())
     }
 
-    #[cfg(desktop)]
+    #[cfg(any(desktop, target_os = "android"))]
     {
       let (member_key, prompt, match_original, app_data_dir, previous_status, member_lock) = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err(" UUID , Sync".to_string());
+          return Err("Two accounts have the same ID. Fix that in the account list first, then try again.".to_string());
         }
         let g_idx = locked
           .store
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "Group chat".to_string())?;
+          .ok_or_else(|| "This group chat no longer exists.".to_string())?;
         let msg_idx = locked.store.group_chats[g_idx]
           .messages
           .iter()
           .position(|m| m.id == msg_id && m.role == "assistant")
-          .ok_or_else(|| "SyncMessages".to_string())?;
+          .ok_or_else(|| "This message no longer exists.".to_string())?;
 
         let target_msg = &locked.store.group_chats[g_idx].messages[msg_idx];
         if matches!(
           target_msg.status,
           GroupReplyStatus::Queued | GroupReplyStatus::Sending | GroupReplyStatus::Streaming
         ) {
-          return Err("Messages, ".to_string());
+          return Err("This member is still answering.".to_string());
         }
         let member_key = target_msg
           .sender
           .clone()
-          .ok_or_else(|| "MessagesMembers".to_string())?;
+          .ok_or_else(|| "The app no longer knows who wrote this message.".to_string())?;
         if member_key.provider_id.is_external() {
-          return Err("API/CLI MembersSync, Retry".to_string());
+          return Err("This member's answers can't be read again. Tap Retry to ask again.".to_string());
         }
         if member_key.provider_id.is_cue() {
-          return Err("Cue , 'Retry'".to_string());
+          return Err("Cue answers can't be read again. Tap Retry to ask again.".to_string());
         }
         let member_available = Self::find_group_member_account_locked(&locked, &member_key).is_some_and(|acc| {
           acc.auth_state != AuthState::LoggedOut
             && resolve_provider(&acc.provider_id).is_some_and(|s| s.info.enabled)
         });
         if !member_available {
-          return Err("MembersSigned outConfigure, MembersStatus".to_string());
+          return Err("This account is signed out or switched off. Check it, then tap Retry.".to_string());
         }
         let match_original = target_msg.task.as_ref().is_some_and(|task| task.submission_unconfirmed);
         let prompt = if match_original {
           target_msg.task.as_ref().and_then(|task| task.submitted_prompt.clone())
-            .ok_or_else(|| ", SessionConfirm".to_string())?
+            .ok_or_else(|| "It is not certain that the question arrived. Open the account to check it before you send it again.".to_string())?
         } else if let Some(task) = target_msg.task.as_ref() {
           task.prompt.clone()
         } else if member_key.provider_id.is_muse() {
-          return Err(", Session".to_string());
+          return Err("The question for this answer was not found. Open the account to read the answer there.".to_string());
         } else {
           locked.store.group_chats[g_idx].messages[..msg_idx].iter().rev()
             .find(|m| m.role == "user" && !m.content.trim().is_empty())
@@ -3182,24 +3197,47 @@ impl SessionManager {
       };
 
       let _member_guard = member_lock.try_lock()
-        .map_err(|_| "Members, Sync".to_string())?;
-      let (wv, _) = self
+        .map_err(|_| "This member is busy with another message. Try again in a moment.".to_string())?;
+      #[cfg(desktop)]
+      let (page, _) = self
         .ensure_group_member_webview_ready(app, &member_key)
         .await?;
-      Self::wake_and_settle_group_webview(&wv).await;
+      #[cfg(target_os = "android")]
+      let page = {
+        let has_conversation = {
+          let locked = self.inner.lock().await;
+          Self::bound_thread_url_locked(&locked, &group_id, &member_key).is_some()
+        };
+        if !has_conversation && !member_key.provider_id.is_muse() && !member_key.provider_id.is_hark() {
+          return Err("The app does not know where this answer is on the site. Tap Retry to ask again.".to_string());
+        }
+        let request = self.request_group_page(&group_id, &member_key).await?;
+        GroupPage::open(app, request).await?
+      };
+      page.wait_connected().await;
 
-      let host = wv
+      let host = page
         .url()
-        .ok()
+        .await
         .and_then(|u| u.host_str().map(|s| s.to_ascii_lowercase()))
         .unwrap_or_default();
-      let adapter = site_adapters::resolve_adapter_for_host(&app_data_dir, &host);
+      let adapter = site_adapters::resolve_adapter(&app_data_dir, &member_key.provider_id, &host);
       let is_hark = host.contains("hark.com");
 
       let sync_js = build_group_sync_latest_js(&adapter, &prompt, match_original || member_key.provider_id.is_muse());
-      let res = Self::eval_json_callback(&wv, &sync_js)
-        .await
-        .ok_or_else(|| "AccountTimeout, Retry".to_string())?;
+      let mut res = None;
+      // A page that has just opened still has to load its conversation.
+      for _ in 0..12 {
+        res = page.eval_json(&sync_js).await;
+        let is_loading = res.as_ref().is_some_and(|value| value.get("notFound").is_some());
+        if !is_loading {
+          break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+      }
+      let res = res.ok_or_else(|| {
+        page.lost_reason().unwrap_or_else(|| "The account's page did not respond. Tap Retry.".to_string())
+      })?;
       let raw_text = res
         .get("text")
         .and_then(|v| v.as_str())
@@ -3208,7 +3246,7 @@ impl SessionManager {
       let mut final_text = Self::clean_extracted_reply_text(&raw_text);
       if is_hark && !final_text.trim().is_empty() {
         final_text = self
-          .extract_hark_expanded_card_if_needed(&wv, &final_text)
+          .extract_hark_expanded_card_if_needed(&page, &final_text)
           .await;
         final_text = Self::clean_extracted_reply_text(&final_text);
       }
@@ -3217,7 +3255,7 @@ impl SessionManager {
           .get("error")
           .and_then(|v| v.as_str())
           .filter(|s| !s.trim().is_empty())
-          .unwrap_or("Account, Sync");
+          .unwrap_or("No finished answer was found on the account's page yet.");
         return Err(err_hint.to_string());
       }
 
@@ -3228,17 +3266,17 @@ impl SessionManager {
           .group_chats
           .iter_mut()
           .find(|g| g.id == group_id)
-          .ok_or_else(|| "Group chat".to_string())?;
+          .ok_or_else(|| "This group chat no longer exists.".to_string())?;
         let m = g
           .messages
           .iter_mut()
           .find(|m| m.id == msg_id && m.role == "assistant")
-          .ok_or_else(|| "SyncMessages".to_string())?;
+          .ok_or_else(|| "This message no longer exists.".to_string())?;
         if m.status != previous_status || m.sender.as_ref() != Some(&member_key)
           || (match_original && m.task.as_ref().and_then(|task| task.submitted_prompt.as_deref()) != Some(&prompt))
           || (!match_original && member_key.provider_id.is_muse() && m.task.as_ref().map(|task| &task.prompt) != Some(&prompt))
         {
-          return Err("StatusUpdate, RefreshSync".to_string());
+          return Err("The message changed in the meantime. Try again.".to_string());
         }
         if previous_status != GroupReplyStatus::Done {
           m.status = GroupReplyStatus::Streaming;
@@ -3271,12 +3309,7 @@ impl SessionManager {
       .await
       .ok()?
       .ok()?;
-    if let Ok(inner_json) = serde_json::from_str::<String>(&raw) {
-      if let Ok(val) = serde_json::from_str::<serde_json::Value>(&inner_json) {
-        return Some(val);
-      }
-    }
-    serde_json::from_str::<serde_json::Value>(&raw).ok()
+    group_page::parse_page_result(&raw)
   }
 
   pub(super) async fn update_group_message_approval_state(
@@ -3476,13 +3509,13 @@ impl SessionManager {
     self: &Arc<Self>,
     app: &AppHandle,
     key: &AccountKey,
-  ) -> Result<(tauri::Webview, u64), String> {
+  ) -> Result<(GroupPage, u64), String> {
     let (account, pending_view) = {
       let locked = self.inner.lock().await;
       let account = Self::find_group_member_account_locked(&locked, key)
-        .ok_or_else(|| "AccountRemove".to_string())?;
+        .ok_or_else(|| "This account was removed from the app.".to_string())?;
       if account.auth_state == AuthState::LoggedOut {
-        return Err("AccountSigned outStatus, Sign In".to_string());
+        return Err("This account is signed out. Open it and sign in, then tap Retry.".to_string());
       }
       let pending_view = locked.warm_pool.get(key).map(|entry| {
         (entry.view_instance_id, entry.readiness.subscribe())
@@ -3493,7 +3526,7 @@ impl SessionManager {
     let (view_id, mut readiness) = match pending_view {
       Some(view) => view,
       None => self.prewarm_desktop_account_with_limit(app, account, true).await?
-        .ok_or_else(|| "Members, AccountStatus".to_string())?,
+        .ok_or_else(|| "This account could not be opened. Open it once yourself, then tap Retry.".to_string())?,
     };
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(50);
     loop {
@@ -3501,26 +3534,26 @@ impl SessionManager {
         break;
       }
       tokio::time::timeout_at(deadline, readiness.changed()).await
-        .map_err(|_| "MembersTimeout, SwitchAccountStatus".to_string())?
-        .map_err(|_| "AccountClose".to_string())?;
+        .map_err(|_| "The site did not open in time. Check your connection, then tap Retry.".to_string())?
+        .map_err(|_| "The account's page was closed. Tap Retry.".to_string())?;
     }
 
     let mut locked = self.inner.lock().await;
     if Self::find_group_member_account_locked(&locked, key)
       .is_some_and(|account| account.auth_state == AuthState::LoggedOut)
     {
-      return Err("AccountSigned outSessionExpired, Sign In".to_string());
+      return Err("This account is signed out. Open it and sign in, then tap Retry.".to_string());
     }
     let entry = locked.warm_pool.get_mut(key)
       .filter(|entry| entry.view_instance_id == view_id)
-      .ok_or_else(|| "AccountClose".to_string())?;
+      .ok_or_else(|| "The account's page was closed. Tap Retry.".to_string())?;
     let webview = app.get_webview(&entry.webview_label)
-      .ok_or_else(|| "AccountClose".to_string())?;
+      .ok_or_else(|| "The account's page was closed. Tap Retry.".to_string())?;
     entry.last_used_ms = now_ms();
-    Ok((webview, view_id))
+    Ok((GroupPage::of_webview(app, webview), view_id))
   }
 
-  #[cfg(desktop)]
+  #[cfg(any(desktop, target_os = "android"))]
   pub(super) fn normalize_url_for_thread(url: &Url) -> String {
     let scheme = url.scheme().to_ascii_lowercase();
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
@@ -3531,120 +3564,137 @@ impl SessionManager {
     }
   }
 
-  #[cfg(desktop)]
-  pub(super) async fn wait_webview_settled(wv: &tauri::Webview, max_ticks: usize) {
-    tokio::time::sleep(std::time::Duration::from_millis(600)).await;
-    for _ in 0..max_ticks {
-      #[cfg(target_os = "macos")]
-      let loading = platform::is_macos_webview_loading(wv).await;
-      #[cfg(not(target_os = "macos"))]
-      let loading = false;
-      if !loading {
-        if let Some(val) = Self::eval_json_callback(wv, "document.readyState === 'complete'").await {
-          if val.as_bool() == Some(true) {
-            return;
-          }
-        }
-      }
-      tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-    }
+  /// The parts of an address that can name one conversation, like `6953f2c1-…` in `/c/6953f2c1-…`.
+  #[cfg(any(desktop, target_os = "android"))]
+  fn conversation_ids(url: &Url) -> Vec<&str> {
+    url[url::Position::BeforePath..]
+      .split(['/', '?', '&', '=', '#'])
+      .filter(|part| {
+        part.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+          && ((part.len() >= 8 && part.bytes().any(|b| b.is_ascii_digit())) || part.len() >= 16)
+      })
+      .collect()
   }
 
-  #[cfg(desktop)]
+  #[cfg(any(desktop, target_os = "android"))]
+  fn is_same_conversation(bound: &Url, now: &Url) -> bool {
+    let (bound_ids, ids) = (Self::conversation_ids(bound), Self::conversation_ids(now));
+    Self::normalize_url_for_thread(bound) == Self::normalize_url_for_thread(now)
+      || (!bound_ids.is_empty() && bound_ids.iter().all(|id| ids.contains(id)))
+  }
+
+  /// The address that leads back to the conversation on the page. None as long as the page has no address for it.
+  #[cfg(any(desktop, target_os = "android"))]
+  pub(super) fn conversation_url(
+    adapter: &SiteAdapterConfig,
+    before_sending: Option<&Url>,
+    now: &Url,
+  ) -> Option<String> {
+    let ids = Self::conversation_ids(now);
+    let found = if adapter.thread_url_patterns.iter().any(|p| !p.is_empty() && now.as_str().contains(p)) {
+      !ids.is_empty()
+    } else if adapter.id == "generic" {
+      // For a site we know nothing about, an id that came with our message belongs to the new conversation.
+      let old = before_sending.map(Self::conversation_ids).unwrap_or_default();
+      before_sending.is_some()
+        && ids.iter().any(|id| !old.contains(id) && id.bytes().any(|b| b.is_ascii_digit()))
+    } else {
+      false
+    };
+    found.then(|| now.to_string())
+  }
+
+  /// The conversation this member already has for this group.
+  #[cfg(any(desktop, target_os = "android"))]
+  pub(super) fn bound_thread_url_locked(
+    locked: &InnerState,
+    group_id: &str,
+    member_key: &AccountKey,
+  ) -> Option<Url> {
+    let group = locked.store.group_chats.iter().find(|g| g.id == group_id)?;
+    if let Some(binding) = group.thread_bindings.iter().find(|tb| &tb.member == member_key) {
+      return Url::parse(&binding.thread_url).ok();
+    }
+    if !member_key.provider_id.is_cue() {
+      return None;
+    }
+    let agent_uid = group
+      .member_roles
+      .iter()
+      .find(|mr| &mr.member == member_key)?
+      .cue_agent_uid
+      .as_deref()?;
+    let agent = locked
+      .store
+      .accounts
+      .iter()
+      .find(|a| a.provider_id == member_key.provider_id && a.uuid == member_key.uuid)?
+      .cue_agents
+      .iter()
+      .find(|p| p.agent_uid == agent_uid)?;
+    Url::parse(&format!("https://cue.im/chat/{}", agent.session_uid)).ok()
+  }
+
+  /// Brings the page to this group's own conversation. Returns true if that is a new one, which knows nothing yet.
+  #[cfg(any(desktop, target_os = "android"))]
   pub(super) async fn prepare_group_member_thread(
     &self,
     group_id: &str,
     member_key: &AccountKey,
-    wv: &tauri::Webview,
-  ) {
-    let Ok(cur_url) = wv.url() else {
-      return;
+    page: &GroupPage,
+  ) -> bool {
+    let (Some(cur_url), Some(spec)) = (page.url().await, resolve_provider(&member_key.provider_id)) else {
+      return false;
     };
-    let (app_data_dir, spec_opt, bound_url) = {
+    let (app_data_dir, bound_url) = {
       let locked = self.inner.lock().await;
-      let spec = resolve_provider(&member_key.provider_id);
-      let group_opt = locked.store.group_chats.iter().find(|g| g.id == group_id);
-      let bound = group_opt
-        .and_then(|g| g.thread_bindings.iter().find(|tb| &tb.member == member_key))
-        .map(|tb| tb.thread_url.clone())
-        .or_else(|| {
-          if !member_key.provider_id.is_cue() {
-            return None;
-          }
-          let aid = group_opt
-            .and_then(|g| g.member_roles.iter().find(|mr| &mr.member == member_key))
-            .and_then(|mr| mr.cue_agent_uid.as_deref())?;
-          locked
-            .store
-            .accounts
-            .iter()
-            .find(|a| a.provider_id == member_key.provider_id && a.uuid == member_key.uuid)
-            .and_then(|a| a.cue_agents.iter().find(|p| p.agent_uid == aid))
-            .map(|p| format!("https://cue.im/chat/{}", p.session_uid))
-        });
-      (locked.app_data_dir.clone(), spec, bound)
+      (
+        locked.app_data_dir.clone(),
+        Self::bound_thread_url_locked(&locked, group_id, member_key),
+      )
     };
-    let Some(spec) = spec_opt else {
-      return;
-    };
-    let cur_host = cur_url.host_str().unwrap_or("");
-    let adapter = site_adapters::resolve_adapter_for_host(&app_data_dir, cur_host);
+    let adapter =
+      site_adapters::resolve_adapter(&app_data_dir, &member_key.provider_id, cur_url.host_str().unwrap_or(""));
     if adapter.thread_url_patterns.is_empty() {
-      return;
+      return false;
     }
+    let may_open = |url: &Url| {
+      matches!(classify_top_level_url(&spec, url, false), NavigationDecision::AllowHttps)
+    };
 
-    if let Some(bound_str) = bound_url {
-      if let Ok(target_url) = Url::parse(&bound_str) {
-        if matches!(
-          classify_top_level_url(&spec, &target_url, false),
-          NavigationDecision::AllowHttps
-        ) && Self::normalize_url_for_thread(&target_url)
-          != Self::normalize_url_for_thread(&cur_url)
-        {
-          if wv.navigate(target_url).is_ok() {
-            Self::wait_webview_settled(wv, 24).await;
-          }
-        }
+    if let Some(bound) = bound_url.filter(|url| may_open(url)) {
+      if Self::is_same_conversation(&bound, &cur_url) {
+        return false;
       }
-      return;
+      // The phone has just opened this address: if the page shows another one, the conversation is gone.
+      if cfg!(target_os = "android") || !page.go_to(&bound, 24).await {
+        return true;
+      }
+      return !page.url().await.is_some_and(|url| Self::is_same_conversation(&bound, &url));
     }
 
-    let cur_str = cur_url.as_str();
+    let start_urls: Vec<Url> = [adapter.new_chat_url.as_deref(), Some(spec.info.entry_url.as_str())]
+      .into_iter()
+      .flatten()
+      .filter_map(|raw| Url::parse(raw).ok())
+      .filter(|url| may_open(url))
+      .collect();
+    let normalized = Self::normalize_url_for_thread(&cur_url);
     let on_existing_thread = adapter
       .thread_url_patterns
       .iter()
-      .any(|p| !p.is_empty() && cur_str.contains(p));
+      .any(|p| !p.is_empty() && cur_url.as_str().contains(p))
+      && !start_urls.iter().any(|url| Self::normalize_url_for_thread(url) == normalized);
     if !on_existing_thread {
-      return;
+      // The phone opens a page for every answer, so without a saved conversation this is a new one.
+      return cfg!(target_os = "android");
     }
-
-    if !adapter.new_chat_selectors.is_empty() {
-      let click_js = build_new_chat_click_js(&adapter);
-      if Self::eval_json_callback(wv, &click_js)
-        .await
-        .and_then(|v| v.get("clicked").and_then(|b| b.as_bool()))
-        .unwrap_or(false)
-      {
-        Self::wait_webview_settled(wv, 14).await;
-        return;
-      }
+    if page.press_new_chat(&adapter).await {
+      return true;
     }
-
-    if let Some(new_url) = adapter
-      .new_chat_url
-      .as_deref()
-      .and_then(|s| Url::parse(s).ok())
-    {
-      if matches!(
-        classify_top_level_url(&spec, &new_url, false),
-        NavigationDecision::AllowHttps
-      ) && Self::normalize_url_for_thread(&new_url)
-        != Self::normalize_url_for_thread(&cur_url)
-      {
-        if wv.navigate(new_url).is_ok() {
-          Self::wait_webview_settled(wv, 20).await;
-        }
-      }
+    match start_urls.first() {
+      Some(url) => page.go_to(url, 20).await,
+      None => false,
     }
   }
 
@@ -3711,34 +3761,18 @@ impl SessionManager {
     }
   }
 
-  #[cfg(desktop)]
-  pub(super) async fn persist_group_thread_binding(
-    &self,
-    app: &AppHandle,
-    group_id: &str,
-    member_key: &AccountKey,
-    _pre_send_norm: Option<&str>,
-    wv: &tauri::Webview,
-    adapter: &SiteAdapterConfig,
-  ) {
-    if adapter.thread_url_patterns.is_empty() {
-      return;
-    }
-    let Ok(cur_url) = wv.url() else {
+  /// Forgets a conversation that the site can't open any more, so the next try starts a new one.
+  #[cfg(any(desktop, target_os = "android"))]
+  pub(super) async fn forget_group_thread_binding(&self, group_id: &str, member_key: &AccountKey) {
+    let mut locked = self.inner.lock().await;
+    let Some(group) = locked.store.group_chats.iter_mut().find(|g| g.id == group_id) else {
       return;
     };
-    let cur_str = cur_url.as_str().to_string();
-    let matches_pat = adapter
-      .thread_url_patterns
-      .iter()
-      .any(|p| !p.is_empty() && cur_str.contains(p));
-    if !matches_pat {
-      return;
+    let count = group.thread_bindings.len();
+    group.thread_bindings.retain(|tb| &tb.member != member_key);
+    if group.thread_bindings.len() != count {
+      locked.persist_or_notify(MessageWrites::Unchanged);
     }
-
-    self
-      .save_group_thread_url_binding(app, group_id, member_key, cur_str)
-      .await;
   }
 
   pub(super) async fn resolve_member_transport_locked(
@@ -3752,7 +3786,7 @@ impl SessionManager {
         .iter()
         .find(|e| e.account_key() == *key)
         .cloned()
-        .ok_or_else(|| "API/CLI MembersRemove".to_string())?;
+        .ok_or_else(|| "This API or CLI member was removed.".to_string())?;
       return Ok(match ext.kind {
         ExternalAgentKind::OpenaiApi => ResolvedMemberTransport::OpenAiApi { agent: ext },
         ExternalAgentKind::LocalCli => ResolvedMemberTransport::LocalCli { agent: ext },
@@ -3857,9 +3891,9 @@ impl SessionManager {
         idx = 0;
         let topic = inner.trim_start_matches([' ','·']).trim();
         out_lines.push(if topic.is_empty() {
-          "Existing conclusion".to_string()
+          "Existing conclusion:".to_string()
         } else {
-          format!("Existing conclusion(: {topic})")
+          format!("Existing conclusion ({topic}):")
         });
         continue;
       }
@@ -3918,62 +3952,11 @@ impl SessionManager {
     s.trim().to_string()
   }
 
-  #[cfg_attr(not(desktop), allow(dead_code))]
+  /// Hark reads the question like spoken words: "@Hark, what now?" becomes "what now?".
   pub(super) fn adapt_question_for_hark(raw: &str) -> String {
-    let mut s = raw.trim().to_string();
-    for (pat, rep) in [
-      ("G", ""),
-      ("G", ""),
-      ("G", ""),
-      ("", ""),
-      ("", ""),
-      ("", ""),
-      ("", ""),
-      ("Members", ""),
-      ("Assistant", ""),
-      ("", ""),
-      ("", ""),
-      ("", ""),
-      ("", ""),
-    ] {
-      s = s.replace(pat, rep);
-    }
-
-    for action in [
-      "Me"] {
-      s = s.replace(&format!("{action}"), &format!("{action}"));
-      s = s.replace(&format!("{action}"), &format!("{action}"));
-    }
-
-    for prefix in [
-      ", ",
-      ",",
-      ": ",
-      ":",
-      ", ",
-      " ",
-      ", ",
-      ",",
-      ": ",
-      ":",
-      ", ",
-      " ",
-    ] {
-      if let Some(rest) = s.strip_prefix(prefix) {
-        let rest_trim = rest.trim();
-        if !rest_trim.is_empty() {
-          s = rest_trim.to_string();
-          break;
-        }
-      }
-    }
-
-    let cleaned = s.trim().to_string();
-    if cleaned.is_empty() {
-      raw.trim().to_string()
-    } else {
-      cleaned
-    }
+    let question = raw.trim();
+    let spoken = question.trim_start_matches([',', ':', ' ']);
+    if spoken.is_empty() { question } else { spoken }.to_string()
   }
 
   pub(super) fn sanitize_shared_context_for_hark(raw: &str) -> String {
@@ -3981,15 +3964,8 @@ impl SessionManager {
     let mut out_lines: Vec<String> = Vec::new();
     for line in base.lines() {
       let t = line.trim();
-      if t == "Existing conclusion" {
-        out_lines.push(": ".to_string());
-        continue;
-      }
-      if let Some(inner) = t
-        .strip_prefix("Existing conclusion(: ")
-        .and_then(|s| s.strip_suffix(')'))
-      {
-        out_lines.push(format!("({inner}): "));
+      if t.starts_with("Existing conclusion") && t.ends_with(':') {
+        out_lines.push(t.replacen("Existing conclusion", "What we have so far", 1));
         continue;
       }
       if let Some(rest) = t.strip_prefix("- ") {
@@ -4032,6 +4008,7 @@ impl SessionManager {
     delivered.retain(|id| retained_ids.contains(id));
   }
 
+  /// The text one member gets for this turn: what it needs to know about the group, and the question.
   pub(super) async fn build_turn_prompt_for_member(
     &self,
     group_id: &str,
@@ -4171,7 +4148,7 @@ impl SessionManager {
         Self::sanitize_history_assistant_text_with_limit(&qm.content, 2000)
       }?;
       let speaker = if qm.role == "user" {
-        "".to_string()
+        "the user".to_string()
       } else {
         let raw_speaker = qm
           .sender
@@ -4181,9 +4158,9 @@ impl SessionManager {
         Self::format_safe_speaker_label(&raw_speaker, qm.sender.as_ref())
       };
       Some(if is_hark {
-        format!("Insert({speaker}): \n{text}")
+        format!("About this message from {speaker}:\n{text}")
       } else {
-        format!("[InsertMessages({speaker})]\n{text}")
+        format!("[Quoted message from {speaker}]\n{text}")
       })
     });
 
@@ -4233,9 +4210,9 @@ impl SessionManager {
             seen_speakers.insert(base_mk);
             mentioned_msg_ids.insert(latest.id.clone());
             mentioned_blocks.push(if is_hark {
-              format!("{safe_alias} : \n{full_text}")
+              format!("{safe_alias} said last:\n{full_text}")
             } else {
-              format!("[Members'{safe_alias}'Recent]\n{full_text}")
+              format!("[Latest reply from {safe_alias}]\n{full_text}")
             });
           }
         }
@@ -4280,23 +4257,27 @@ impl SessionManager {
             let peers_joined = peer_labels.join(", ");
             if is_hark {
               sys_sections.push(format!(
-                "'{topic}'(: {peers_joined}), . "
+                "We are in the chat \"{topic}\", together with {peers_joined}. Everyone answers on their own."
               ));
             } else {
               sys_sections.push(format!(
-                "[] Theme: {topic}; : {peers_joined}(). "
+                "[Group]\nTopic: {topic}. Also here: {peers_joined}. Everyone answers on their own."
               ));
             }
           }
         }
         if let Some(role) = my_role {
-          sys_sections.push(format!("'{role}'. "));
+          sys_sections.push(if is_hark {
+            format!("Your role: {role}")
+          } else {
+            format!("[Your role]\n{role}")
+          });
         }
         if let Some(wn) = my_work_note {
-          sys_sections.push(format!("[Note]\n{wn}"));
+          sys_sections.push(format!("[Your task note]\n{wn}"));
         }
         if let Some(ref cue_rp) = cue_agent_role_prompt {
-          sys_sections.push(format!("[Role]\n{cue_rp}"));
+          sys_sections.push(format!("[Role description]\n{cue_rp}"));
         }
         if has_shared_ctx {
           let ctx_snip = if is_hark {
@@ -4304,12 +4285,21 @@ impl SessionManager {
           } else {
             Self::sanitize_shared_context_for_prompt(&group.shared_context)
           };
-          sys_sections.push(format!(": \n{ctx_snip}"));
+          sys_sections.push(if is_hark {
+            format!("Background:\n{ctx_snip}")
+          } else {
+            format!("[Shared context]\n{ctx_snip}")
+          });
         }
         if !enabled_skills.is_empty() {
           let skill_lines = format_skill_lines(4000);
           if !skill_lines.is_empty() {
-            sys_sections.push(format!(": \n{}", skill_lines.join("\n")));
+            let lines = skill_lines.join("\n");
+            sys_sections.push(if is_hark {
+              format!("Keep to these rules:\n{lines}")
+            } else {
+              format!("[Shared skills]\n{lines}")
+            });
           }
         }
       }
@@ -4361,9 +4351,9 @@ impl SessionManager {
           .collect::<Vec<_>>();
         if !delta_lines.is_empty() {
           let header = if is_hark {
-            "GMembersRecent: "
+            "The others said lately:"
           } else {
-            "[Members]"
+            "[Recent replies from the others]"
           };
           user_sections.push(format!("{header}\n{}", delta_lines.join("\n")));
         }
@@ -4379,7 +4369,11 @@ impl SessionManager {
         ));
       }
 
-      user_sections.push(format!(": \n{clean_question}"));
+      user_sections.push(if is_hark {
+        format!("Question:\n{clean_question}")
+      } else {
+        format!("[Question]\n{clean_question}")
+      });
       let system_section = sys_sections.join("\n\n");
       let user_section = user_sections.join("\n\n");
       let full_prompt = if system_section.is_empty() {
@@ -4410,7 +4404,7 @@ impl SessionManager {
             if snip.is_empty() {
               None
             } else {
-              Some((&m.id, format!("- : {snip}")))
+              Some((&m.id, format!("- User: {snip}")))
             }
           } else {
             let snip = Self::sanitize_history_assistant_text_with_limit(&m.content, 400)?;
@@ -4464,18 +4458,16 @@ impl SessionManager {
     if needs_full_sync {
       if let Some(role) = my_role {
         if is_commander_stage && is_hark {
-          sys_sections.push(format!("'{role}'. "));
+          sys_sections.push(format!("Your role: {role}"));
         } else {
-          sys_sections.push(format!(
-            "[]\n'{role}'. "
-          ));
+          sys_sections.push(format!("[Your role]\n{role}"));
         }
       }
       if let Some(wn) = my_work_note {
-        sys_sections.push(format!("[Note]\n{wn}"));
+        sys_sections.push(format!("[Your task note]\n{wn}"));
       }
       if let Some(ref cue_rp) = cue_agent_role_prompt {
-        sys_sections.push(format!("[Role]\n{cue_rp}"));
+        sys_sections.push(format!("[Role description]\n{cue_rp}"));
       }
       if has_shared_ctx {
         let ctx_snip = if is_hark {
@@ -4484,28 +4476,28 @@ impl SessionManager {
           Self::sanitize_shared_context_for_prompt(&group.shared_context)
         };
         if is_commander_stage && is_hark {
-          sys_sections.push(format!(": \n{ctx_snip}"));
+          sys_sections.push(format!("Background:\n{ctx_snip}"));
         } else {
-          sys_sections.push(format!("[]\n{ctx_snip}"));
+          sys_sections.push(format!("[Shared context]\n{ctx_snip}"));
         }
       }
       if !enabled_skills.is_empty() {
         let skill_lines = format_skill_lines(4000);
         if !skill_lines.is_empty() {
           if is_commander_stage && is_hark {
-            sys_sections.push(format!(": \n{}", skill_lines.join("\n")));
+            sys_sections.push(format!("Keep to these rules:\n{}", skill_lines.join("\n")));
           } else {
-            sys_sections.push(format!("[]\n{}", skill_lines.join("\n")));
+            sys_sections.push(format!("[Shared skills]\n{}", skill_lines.join("\n")));
           }
         }
       }
     } else if has_shared_ctx || !enabled_skills.is_empty() || my_role.is_some() || my_work_note.is_some() {
-      sys_sections.push("(ContinueSession)".to_string());
+      sys_sections.push("(Your role, the shared context and the shared skills have not changed.)".to_string());
     }
 
     if !is_commander_stage {
       if let Some(stage_inst) = stage_clean {
-        sys_sections.push(format!("[]\n{stage_inst}"));
+        sys_sections.push(format!("[Your task now]\n{stage_inst}"));
       }
     }
     let include_note_section = !is_commander_stage || !(is_hark || hop_depth == 0);
@@ -4534,13 +4526,11 @@ impl SessionManager {
           })
           .collect::<Vec<_>>()
           .join("\n");
-        if is_commander_stage && is_hark {
-          user_sections.push(format!(": \n{history}"));
-        } else if is_hark {
-          user_sections.push(format!(": \n{history}"));
+        user_sections.push(if is_hark {
+          format!("The chat so far:\n{history}")
         } else {
-          user_sections.push(format!("[]\n{history}"));
-        }
+          format!("[The chat so far]\n{history}")
+        });
       }
     }
 
@@ -4561,7 +4551,9 @@ impl SessionManager {
         .join(", ");
       if !other_names.is_empty() {
         let instruction = format!(
-          "RelayMembers,  @(: {other_names}, Members); Done//,  `: Path`; : , /,  @ , '@Me'. "
+          "To pass the work on, mention the next member with @ in your answer ({other_names}) and say what they should do. \
+           If you made a file or a link, name it as `Deliverable: path or link`. \
+           If everything is done, mention nobody. Never mention yourself."
         );
         user_sections.push(if is_hark { instruction } else { format!("[Relay]\n{instruction}") });
       }
@@ -4582,10 +4574,7 @@ impl SessionManager {
         ));
       }
 
-      user_sections.push(format!(
-        "[]\n{}\n('', )",
-        clean_question
-      ));
+      user_sections.push(format!("[Question]\n{clean_question}\n\n{GROUP_PROMPT_END_MARKER}"));
     }
 
       let system_section = sys_sections.join("\n\n");
@@ -4602,6 +4591,30 @@ impl SessionManager {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[cfg(desktop)]
+  #[test]
+  fn conversation_address_is_kept_only_once_it_names_a_conversation() {
+    let adapters = crate::site_adapters::builtin_site_adapters();
+    let adapter = |id: &str| adapters.iter().find(|a| a.id == id).unwrap();
+    let url = |text: &str| Url::parse(text).unwrap();
+    let chat = "https://chatgpt.com/c/6953f2c1-8f0c-8324-a1b2-0123456789ab";
+    let home = url("https://chatgpt.com/");
+    assert_eq!(SessionManager::conversation_url(adapter("chatgpt"), Some(&home), &home), None);
+    assert_eq!(
+      SessionManager::conversation_url(adapter("chatgpt"), Some(&home), &url(chat)).as_deref(),
+      Some(chat)
+    );
+
+    let generic = adapter("generic");
+    let deepseek = "https://chat.deepseek.com/a/chat/s/0d3b4f8e-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+    assert_eq!(
+      SessionManager::conversation_url(generic, Some(&url("https://chat.deepseek.com/")), &url(deepseek)).as_deref(),
+      Some(deepseek)
+    );
+    assert!(SessionManager::is_same_conversation(&url(chat), &url(&format!("{chat}?model=auto"))));
+    assert!(!SessionManager::is_same_conversation(&url(chat), &home));
+  }
 
   #[test]
   fn valid_group_thread_binding_url_accepts_muse_custom_scheme_only_for_muse() {

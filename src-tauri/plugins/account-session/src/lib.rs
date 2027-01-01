@@ -271,6 +271,72 @@ pub async fn eval_active_webview_js(
     .map_err(|e| e.to_string())
 }
 
+/// A page of an account's site that is never shown. It answers in group chats.
+#[cfg(target_os = "android")]
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenBackgroundPagePayload {
+  pub id: u64,
+  pub provider_id: String,
+  pub uuid: String,
+  pub url: String,
+  pub allowed_hosts: Vec<String>,
+  pub proxy_url: Option<String>,
+  pub start_script: String,
+}
+
+/// Returns when the site has loaded.
+#[cfg(target_os = "android")]
+pub async fn open_background_page(
+  app: &AppHandle,
+  payload: OpenBackgroundPagePayload,
+) -> Result<(), String> {
+  let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
+  bridge
+    .0
+    .run_mobile_plugin_async::<serde_json::Value>("openBackgroundPage", payload)
+    .await
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+/// Returns the script's result as JSON text, or why the page is gone.
+#[cfg(target_os = "android")]
+pub async fn run_in_background_page(
+  app: &AppHandle,
+  id: u64,
+  script: &str,
+) -> Result<String, String> {
+  #[derive(Deserialize)]
+  struct Response {
+    result: String,
+  }
+  let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
+  bridge
+    .0
+    .run_mobile_plugin_async::<Response>(
+      "runInBackgroundPage",
+      serde_json::json!({ "id": id, "script": script }),
+    )
+    .await
+    .map(|response| response.result)
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "android")]
+pub async fn close_background_page(app: &AppHandle, id: u64) -> Result<(), String> {
+  let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();
+  bridge
+    .0
+    .run_mobile_plugin_async::<serde_json::Value>(
+      "closeBackgroundPage",
+      serde_json::json!({ "id": id }),
+    )
+    .await
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
 #[cfg(mobile)]
 pub async fn close_active_session(app: &AppHandle, switch_seq: u64) -> Result<(), String> {
   let bridge = app.state::<MobileSessionBridge<tauri::Wry>>();

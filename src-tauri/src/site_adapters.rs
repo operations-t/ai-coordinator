@@ -1,3 +1,4 @@
+use crate::providers::ProviderId;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
 use ed25519_dalek::{Signature, VerifyingKey};
@@ -189,6 +190,43 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       async_agent: true,
     },
     SiteAdapterConfig {
+      id: "chatgpt".to_string(),
+      name: "ChatGPT".to_string(),
+      host_patterns: svec(&["chatgpt.com", "*.chatgpt.com"]),
+      composer_selectors: svec(&[
+        "#prompt-textarea",
+        "textarea[data-mobile-composer-prompt]",
+        "[data-codex-composer=\"true\"]",
+        "form[data-chatgpt-composer] [contenteditable=\"true\"]",
+        "textarea",
+        "[contenteditable=\"true\"]",
+      ]),
+      send_button_selectors: svec(&[
+        "button[data-testid=\"send-button\"]",
+        "button[data-composer-submit]",
+        "button[aria-label^=\"Send\" i]",
+      ]),
+      stop_button_selectors: svec(&[
+        "button[data-testid=\"stop-button\"]",
+        "button[data-stop-generating]",
+        "button[aria-label^=\"Stop\" i]",
+        "[data-message-streaming]",
+      ]),
+      message_list_selectors: Vec::new(),
+      assistant_message_selectors: svec(&[
+        "[data-message-author-role=\"assistant\"]",
+        "[data-assistant-markdown]",
+        "[data-markdown-text-style=\"assistant-message\"]",
+      ]),
+      new_chat_selectors: Vec::new(),
+      new_chat_url: Some("https://chatgpt.com/".to_string()),
+      thread_url_patterns: svec(&["/c/"]),
+      transient_status_words: Vec::new(),
+      chat_api_patterns: svec(&["/backend-api/", "/backend-anon/"]),
+      prefer_enter_submit: false,
+      async_agent: false,
+    },
+    SiteAdapterConfig {
       id: "dot".to_string(),
       name: "ChatGPT · Dot".to_string(),
       host_patterns: svec(&["chatgpt.com", "*.chatgpt.com"]),
@@ -222,7 +260,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
     },
     SiteAdapterConfig {
       id: "generic".to_string(),
-      name: "".to_string(),
+      name: "Other sites".to_string(),
       host_patterns: svec(&["*"]),
       composer_selectors: svec(&[
         "textarea",
@@ -232,12 +270,10 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
       send_button_selectors: svec(&[
         "button[data-testid*=\"send\" i]",
         "button[aria-label*=\"Send\" i]",
-        "button[aria-label*=\"Send\"]",
         "button[type=\"submit\"]",
       ]),
       stop_button_selectors: svec(&[
         "button[aria-label*=\"Stop\" i]",
-        "button[aria-label*=\"Stop\"]",
         "button[data-testid*=\"stop\" i]",
         "[aria-busy=\"true\"]",
       ]),
@@ -251,11 +287,7 @@ pub fn builtin_site_adapters() -> Vec<SiteAdapterConfig> {
         "[data-role=\"assistant\"]",
         "[data-testid*=\"assistant\" i]",
       ]),
-      new_chat_selectors: svec(&[
-        "button[aria-label*=\"New chat\" i]",
-        "button[aria-label*=\"New chat\"]",
-        "button[aria-label*=\"\"]",
-      ]),
+      new_chat_selectors: svec(&["button[aria-label*=\"New chat\" i]"]),
       new_chat_url: None,
       thread_url_patterns: svec(&["/c/", "/chat/", "/app/", "/s/", "cid="]),
       transient_status_words: Vec::new(),
@@ -507,10 +539,17 @@ fn host_matches_pattern(host: &str, pattern: &str) -> bool {
   h == p
 }
 
-pub fn resolve_adapter_for_host(app_data_dir: &Path, host: &str) -> SiteAdapterConfig {
+/// Dot lives on ChatGPT's site, so there the account decides which of the two it is.
+pub fn resolve_adapter(app_data_dir: &Path, provider_id: &ProviderId, host: &str) -> SiteAdapterConfig {
   let adapters = load_effective_adapters(app_data_dir);
   for adapter in &adapters {
-    if adapter.id == "generic" {
+    let is_for_account = match adapter.id.as_str() {
+      "generic" => false,
+      "dot" => provider_id.is_dot(),
+      "chatgpt" => !provider_id.is_dot(),
+      _ => true,
+    };
+    if !is_for_account {
       continue;
     }
     if adapter
@@ -578,7 +617,7 @@ pub fn reset_overrides(app_data_dir: &Path) -> Result<SiteAdaptersSnapshot, Stri
   Ok(get_adapters_snapshot(app_data_dir))
 }
 
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 pub const NET_HOOK_INIT_JS: &str = r#"(() => {
   try {
     if (window !== window.top) return;
@@ -920,8 +959,10 @@ pub const NET_HOOK_INIT_JS: &str = r#"(() => {
 #[cfg(test)]
 mod tests {
   use super::{
-    get_adapters_snapshot, reset_overrides, resolve_adapter_for_host, validate_and_save_overrides,
+    get_adapters_snapshot, reset_overrides, resolve_adapter, validate_and_save_overrides,
+    SiteAdapterConfig,
   };
+  use crate::providers::ProviderId;
   use std::fs;
   use uuid::Uuid;
 
@@ -929,6 +970,35 @@ mod tests {
     let p = std::env::temp_dir().join(format!("maam-{tag}-{}", Uuid::new_v4().simple()));
     fs::create_dir_all(&p).expect("create temp dir");
     p
+  }
+
+  fn resolve_adapter_for_host(dir: &std::path::Path, host: &str) -> SiteAdapterConfig {
+    resolve_adapter(dir, &ProviderId::parse("custom-test").unwrap(), host)
+  }
+
+  #[test]
+  fn chatgpt_and_dot_share_a_host_but_not_an_adapter() {
+    let dir = temp_dir("adapters-chatgpt");
+    assert_eq!(resolve_adapter_for_host(&dir, "chatgpt.com").id, "chatgpt");
+    assert_eq!(resolve_adapter(&dir, &ProviderId::dot(), "chatgpt.com").id, "dot");
+    let _ = fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn builtin_adapters_have_no_empty_selectors() {
+    for adapter in super::builtin_site_adapters() {
+      assert!(!adapter.name.is_empty());
+      let lists = [
+        &adapter.composer_selectors,
+        &adapter.send_button_selectors,
+        &adapter.stop_button_selectors,
+        &adapter.assistant_message_selectors,
+        &adapter.new_chat_selectors,
+      ];
+      for selector in lists.into_iter().flatten() {
+        assert!(!selector.is_empty() && !selector.contains("\"\""), "{}: {selector}", adapter.id);
+      }
+    }
   }
 
   #[test]

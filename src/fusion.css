@@ -762,3 +762,59 @@ textarea::placeholder {
 .media-preview-pdf-page-img {
   background: #ffffff;
 }
+
+/* --- Group chat: a reply that failed or waits ------------------------------ */
+
+.group-auth-card,
+.group-error-box {
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.group-auth-card:first-child,
+.group-error-box:first-child {
+  margin-top: 0;
+}
+
+.group-auth-card > span,
+.group-error-box > span {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.group-error-box > span {
+  color: var(--fx-text);
+}
+
+.group-error-box.is-calm {
+  border-color: var(--fx-line-2);
+  background: transparent;
+}
+
+.group-error-ops {
+  flex-wrap: wrap;
+}
+
+.group-error-ops:empty {
+  display: none;
+}
+
+:is(.mobile-shell, .wx-mobile) :is(.group-auth-card, .group-error-box) {
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 14px;
+}
+
+:is(.mobile-shell, .wx-mobile) :is(.group-auth-card, .group-error-box) > span {
+  flex: none;
+}
+
+:is(.mobile-shell, .wx-mobile) .group-error-ops .mini-btn {
+  min-height: 40px;
+  padding-inline: 18px;
+}

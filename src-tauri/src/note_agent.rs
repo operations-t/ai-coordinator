@@ -22,7 +22,7 @@ pub fn build_note_index_prompt(notes: &[NoteRecord]) -> String {
 
   let mut lines = Vec::new();
   if sorted.is_empty() {
-    lines.push("(Notes)".to_string());
+    lines.push("(There are no notes yet.)".to_string());
   } else {
     for note in sorted.into_iter().take(30) {
       let tags_str = if note.tags.is_empty() {
@@ -47,14 +47,27 @@ pub fn build_note_index_prompt(notes: &[NoteRecord]) -> String {
       let snippet: String = flat.chars().take(60).collect();
       let pin_mark = if note.pinned { "★ " } else { "" };
       lines.push(format!(
-        "- [id:{}] {}{}{} | : {}",
+        "- [id:{}] {}{}{} | starts with: {}",
         note.id, pin_mark, note.title, tags_str, snippet
       ));
     }
   }
 
   format!(
-    "[Global Notebook]\n{}\n\n[Notes]\n, , , Delete Note, Notes, Replying ```note_action (Note): \n- : {{\"action\":\"create\",\"title\":\"\",\"content\":\"Markdown\",\"tags\":[\"\"],\"pinned\":false}}\n- : {{\"action\":\"append\",\"noteId\":\"NoteID\",\"title\":\"\",\"content\":\"\"}}\n- (): {{\"action\":\"replace\",\"noteId\":\"NoteID\",\"title\":\"\",\"content\":\"\",\"tags\":[\"\"]}}\n- Delete(): {{\"action\":\"delete\",\"noteId\":\"NoteID\",\"title\":\"\"}}\n- (AutoContinue): {{\"action\":\"read\",\"noteId\":\"NoteID\",\"title\":\"\"}}\n, JSON  {{\"actions\":[...]}},  5 . ",
+    r#"[Global notebook]
+{}
+
+[How to use the notebook]
+You can read and change these notes. To do that, add a block like this one to your answer:
+```note_action
+{{"action":"create","title":"Title","content":"Text in Markdown","tags":["tag"],"pinned":false}}
+```
+The other actions are:
+- Add text to a note: {{"action":"append","noteId":"id of the note","content":"Text to add"}}
+- Replace a note: {{"action":"replace","noteId":"id of the note","title":"Title","content":"New text","tags":["tag"]}}
+- Delete a note, only when the user asks for it: {{"action":"delete","noteId":"id of the note"}}
+- Read a whole note, which is then sent to you: {{"action":"read","noteId":"id of the note"}}
+For several actions at once write {{"actions":[...]}} with at most 5 of them."#,
     lines.join("\n")
   )
 }
@@ -264,7 +277,7 @@ pub fn build_read_followup_prompt(
   for (nid, title, content) in read_results.iter().take(2) {
     let trimmed = if content.chars().count() > 8000 {
       let cut: String = content.chars().take(8000).collect();
-      format!("{cut}\n...()")
+      format!("{cut}\n… (shortened)")
     } else {
       content.clone()
     };
@@ -273,13 +286,13 @@ pub fn build_read_followup_prompt(
 
   let question = original_user_msg.trim();
   let q_part = if question.is_empty() {
-    "()".to_string()
+    "(none)".to_string()
   } else {
     question.to_string()
   };
 
   format!(
-    "[: Note]\n{}\n\n[]\n{}\n\nNote; Save,  create/append/replace/delete,  read Note. ",
+    "[Notes you asked for]\n{}\n\n[Question]\n{}\n\nAnswer the question with the help of these notes. You can still create, add to, replace or delete notes, but do not read them again.",
     notes_sections.join("\n\n---\n\n"),
     q_part
   )
@@ -305,7 +318,7 @@ mod tests {
   #[test]
   fn build_index_empty_and_non_empty() {
     let empty = build_note_index_prompt(&[]);
-    assert!(empty.contains("(Notes)"));
+    assert!(empty.contains("(There are no notes yet.)"));
     assert!(empty.contains("```note_action"));
 
     let notes = vec![

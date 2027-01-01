@@ -6,12 +6,12 @@ use crate::providers::{
   all_provider_infos, classify_top_level_url, is_verified_callback_origin, resolve_provider,
   NavigationDecision, ProviderId, ProviderInfo, ProviderSpec,
 };
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 use crate::site_adapters::SiteAdapterConfig;
 use crate::site_adapters::{self, SiteAdaptersSnapshot};
 use crate::storage::GroupChatMessage;
 use crate::storage::GroupThreadBinding;
-#[cfg(desktop)]
+#[cfg(any(desktop, target_os = "android"))]
 use crate::storage::DirectApprovalOption;
 use crate::storage::{
   base_account_key, cue_role_uid_from_key, detect_conflicts, format_cue_role_uuid,
@@ -44,6 +44,12 @@ const MAX_GROUP_MEMBERS: usize = 30;
 const BROWSER_LOGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(600);
 const REVIEW_INLINE_CHAR_LIMIT: usize = 1200;
 const REVIEW_FALLBACK_CHAR_LIMIT: usize = 4500;
+/// Ends the text a group member gets, and tells our page scripts where that text stops.
+const GROUP_PROMPT_END_MARKER: &str = "(Please answer the question above directly.)";
+
+/// Shown on the review steps after a failed one. They run by themselves once the failed one is answered.
+const REVIEW_STEP_WAITS: &str =
+  "This step needs the answer before it. Tap Retry on that one, then this step follows by itself.";
 #[cfg_attr(not(desktop), allow(dead_code))]
 const AUTO_ROUTE_STICKY_MAX_USED_PCT: u8 = 85;
 #[cfg_attr(not(desktop), allow(dead_code))]
@@ -94,6 +100,10 @@ mod direct_chat;
 pub(crate) use direct_chat::ResolvedBrainTarget;
 mod group_chat;
 mod group_execution;
+#[cfg(any(desktop, target_os = "android"))]
+mod group_page;
+#[cfg(any(desktop, target_os = "android"))]
+use group_page::{GroupPage, PageFile};
 mod media_cache;
 mod notes_desktop_tools;
 mod webview_lifecycle;
@@ -1113,6 +1123,8 @@ pub struct SessionManager {
   download_directory: std::sync::RwLock<Option<PathBuf>>,
   #[cfg(desktop)]
   group_worker_semaphore: Arc<tokio::sync::Semaphore>,
+  #[cfg(target_os = "android")]
+  group_page_slots: Arc<group_page::PageSlots>,
   #[cfg(windows)]
   windows_cookie_read_semaphore: Arc<tokio::sync::Semaphore>,
   protocol_cookie_read_lock: tokio::sync::Mutex<()>,
@@ -1297,6 +1309,8 @@ impl SessionManager {
       download_directory: std::sync::RwLock::new(loaded.store.settings.download_directory.clone()),
       #[cfg(desktop)]
       group_worker_semaphore: Arc::new(tokio::sync::Semaphore::new(GROUP_MAX_CONCURRENT_WORKERS)),
+      #[cfg(target_os = "android")]
+      group_page_slots: Arc::default(),
       #[cfg(windows)]
       windows_cookie_read_semaphore: Arc::new(tokio::sync::Semaphore::new(2)),
       protocol_cookie_read_lock: tokio::sync::Mutex::new(()),

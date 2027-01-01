@@ -1807,7 +1807,7 @@ impl SessionManager {
     if prof.is_custom {
       if rp.is_empty() {
         Some(format!(
-          "[Role: {}]\n'{}'Messages. \n\n[Messages]\n{content}",
+          "[Role: {}]\nAnswer the message below as '{}'.\n\n[Messages]\n{content}",
           prof.name, prof.name
         ))
       } else {
