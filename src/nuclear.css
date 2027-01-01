@@ -1,0 +1,354 @@
+/* ==========================================================================
+   AI Coordinator — Nuclear Reactor design system
+   Imported LAST (after styles.css + prime_hub.css) so it re-skins the whole
+   app without touching layout logic: reactor-black / blue-black surfaces,
+   neon reactor green + cyan glow, amber warnings, fine grid + scanlines,
+   angular clipped panels, monospace technical headings, status lights.
+   The nuclear look is forced in both light and dark settings for coherence;
+   text stays high-contrast (#e8fff3 on near-black).
+   ========================================================================== */
+
+:root,
+:root[data-theme="dark"],
+:root[data-theme="light"] {
+  color-scheme: dark;
+  --nuc-bg: #020d08;
+  --nuc-bg-2: #03140d;
+  --nuc-panel: #061a12;
+  --nuc-panel-2: #08231a;
+  --nuc-panel-3: #0a2e22;
+  --nuc-line: rgba(57, 255, 160, 0.22);
+  --nuc-line-strong: rgba(57, 255, 160, 0.45);
+  --nuc-green: #39ffa0;
+  --nuc-green-dim: #1fd67e;
+  --nuc-cyan: #22e6ff;
+  --nuc-amber: #ffb728;
+  --nuc-red: #ff5470;
+  --nuc-text: #e8fff3;
+  --nuc-sub: #9fd8bc;
+  --nuc-muted: #6fae8d;
+  --nuc-glow: 0 0 12px rgba(57, 255, 160, 0.45), 0 0 34px rgba(57, 255, 160, 0.16);
+  --nuc-glow-cyan: 0 0 12px rgba(34, 230, 255, 0.4), 0 0 30px rgba(34, 230, 255, 0.14);
+  --nuc-clip: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  --nuc-clip-sm: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  --nuc-mono: "JetBrains Mono", "Cascadia Code", Consolas, "SF Mono", ui-monospace, monospace;
+
+  /* base theme variables (styles.css) */
+  --rail-bg: #02100a;
+  --rail-hover: #07231a;
+  --rail-active: #0a3324;
+  --list-bg: #04150e;
+  --stage-bg: #020d08;
+  --card-hover: #08231a;
+  --card-active: #0a3324;
+  --card-active-border: var(--nuc-line-strong);
+  --border: var(--nuc-line);
+  --border-strong: var(--nuc-line-strong);
+  --text-main: var(--nuc-text);
+  --text-sub: var(--nuc-sub);
+  --text-muted: var(--nuc-muted);
+  --primary: var(--nuc-green-dim);
+  --primary-hover: var(--nuc-green);
+  --primary-soft: rgba(57, 255, 160, 0.14);
+  --online: var(--nuc-green);
+  --danger: var(--nuc-red);
+  --danger-hover: #ff7a92;
+  --danger-soft: rgba(255, 84, 112, 0.14);
+  --warn-bg: rgba(255, 183, 40, 0.12);
+  --warn-border: rgba(255, 183, 40, 0.45);
+  --warn-text: #ffd479;
+  --accent: var(--nuc-green);
+  --bg: var(--nuc-bg);
+  --bg-soft: var(--nuc-bg-2);
+  --surface: var(--nuc-panel);
+  --card-bg: var(--nuc-panel);
+  --panel-bg: var(--nuc-bg-2);
+  --text: var(--nuc-text);
+
+  /* prime hub variables */
+  --ph-bg: var(--nuc-bg);
+  --ph-surface: var(--nuc-panel);
+  --ph-surface-2: var(--nuc-panel-2);
+  --ph-border: var(--nuc-line);
+  --ph-border-strong: var(--nuc-line-strong);
+  --ph-text: var(--nuc-text);
+  --ph-text-muted: var(--nuc-sub);
+  --ph-accent: var(--nuc-green);
+  --ph-accent-soft: rgba(57, 255, 160, 0.14);
+  --ph-emerald: var(--nuc-green);
+  --ph-emerald-soft: rgba(57, 255, 160, 0.14);
+  --ph-amber: var(--nuc-amber);
+  --ph-rose: var(--nuc-red);
+  --ph-shadow-sm: 0 0 0 1px rgba(57, 255, 160, 0.06), 0 4px 18px rgba(0, 0, 0, 0.45);
+  --ph-shadow-md: 0 0 18px rgba(57, 255, 160, 0.12), 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+/* ---- reactor backdrop: fine grid + scanlines + core glow ---- */
+html, body, #app { background: var(--nuc-bg); color: var(--nuc-text); }
+.desktop-shell, .mobile-shell, .ph-root, .group-chat-stage, .wx-stage {
+  background-color: var(--nuc-bg);
+  background-image:
+    radial-gradient(ellipse 70% 46% at 50% -8%, rgba(57, 255, 160, 0.13), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 92% 108%, rgba(34, 230, 255, 0.09), transparent 65%),
+    repeating-linear-gradient(0deg, rgba(57, 255, 160, 0.028) 0 1px, transparent 1px 3px),
+    linear-gradient(rgba(57, 255, 160, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(57, 255, 160, 0.045) 1px, transparent 1px);
+  background-size: auto, auto, auto, 34px 34px, 34px 34px;
+}
+::selection { background: rgba(57, 255, 160, 0.35); color: #eafff3; }
+* { scrollbar-width: thin; scrollbar-color: rgba(57, 255, 160, 0.4) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: rgba(57, 255, 160, 0.32); border-radius: 0; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* ---- technical headings ---- */
+.ph-app-title, .ph-desktop-title, .ph-hero-title, .ph-section-title,
+.ph-lock-title, .ph-modal-title, .modal-title, .group-chat-title,
+.wx-stage-title, .wx-group-title, .glass-topbar-title, .provider-title,
+.dash-kpi-label, .column-header, .account-section-title, .me-section-title,
+.cue-stage-heading, .group-empty-title, .ph-empty-title {
+  font-family: var(--nuc-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ph-app-title, .glass-topbar-title { color: var(--nuc-green); text-shadow: 0 0 14px rgba(57, 255, 160, 0.55); }
+.ph-app-subtitle, .ph-desktop-sub, .ph-hero-sub { color: var(--nuc-sub); font-family: var(--nuc-mono); font-size: 11px; letter-spacing: 0.04em; }
+.ph-section-title::before, .me-section-title::before {
+  content: "▸ "; color: var(--nuc-cyan);
+}
+
+/* ---- service rail: reactor control column ---- */
+.service-rail, .lg-dock-rail {
+  background: linear-gradient(180deg, #02120b, #010a06);
+  border-right: 1px solid var(--nuc-line-strong);
+  box-shadow: inset -1px 0 0 rgba(34, 230, 255, 0.12), 6px 0 24px rgba(0, 0, 0, 0.45);
+}
+.rail-brand-img, .ph-app-mark, .ph-lock-logo, .glass-topbar-brand-img {
+  border-radius: 22%;
+  box-shadow: var(--nuc-glow);
+}
+.rail-divider { background: linear-gradient(90deg, transparent, var(--nuc-line-strong), transparent); }
+.rail-btn { border-radius: 4px; color: var(--nuc-sub); clip-path: var(--nuc-clip-sm); }
+.rail-btn:hover { background: var(--rail-hover); color: var(--nuc-text); }
+.rail-btn.active {
+  background: linear-gradient(135deg, rgba(57, 255, 160, 0.22), rgba(34, 230, 255, 0.1));
+  color: var(--nuc-green);
+  box-shadow: inset 0 0 0 1px var(--nuc-line-strong), var(--nuc-glow);
+}
+.rail-btn.active::before {
+  background: var(--nuc-green);
+  box-shadow: var(--nuc-glow);
+  width: 4px;
+}
+.rail-logo-box, .stage-logo-tile {
+  background: #06231a;
+  border: 1px solid var(--nuc-line);
+  border-radius: 6px;
+}
+.rail-btn.active .rail-logo-box {
+  border-color: var(--nuc-green);
+  box-shadow: var(--nuc-glow);
+}
+.rail-label { font-family: var(--nuc-mono); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; }
+.rail-pending-tag, .count-badge, .status-pill, .shortcut-status-pill {
+  background: rgba(255, 183, 40, 0.16); color: var(--nuc-amber);
+  border: 1px solid rgba(255, 183, 40, 0.4); border-radius: 3px;
+  font-family: var(--nuc-mono);
+}
+
+/* ---- columns, topbars, headers ---- */
+.middle-column {
+  background: rgba(4, 21, 14, 0.92);
+  border-right: 1px solid var(--nuc-line);
+}
+.glass-topbar, .ph-mobile-topbar, .ph-desktop-header, .group-chat-header,
+.wx-stage-header, .mobile-im-header, .column-header {
+  background: linear-gradient(180deg, rgba(8, 35, 26, 0.95), rgba(4, 21, 14, 0.9));
+  border-bottom: 1px solid var(--nuc-line-strong);
+  box-shadow: 0 1px 0 rgba(34, 230, 255, 0.1), 0 10px 28px rgba(0, 0, 0, 0.4);
+}
+.mobile-bottom-nav {
+  background: rgba(2, 16, 10, 0.97);
+  border-top: 1px solid var(--nuc-line-strong);
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5);
+}
+.mobile-nav-item.active, .mobile-tab.active { color: var(--nuc-green); text-shadow: 0 0 12px rgba(57, 255, 160, 0.6); }
+
+/* ---- cards & panels: angular clipped reactor plates ---- */
+.ph-account-card, .ph-hero-card, .ph-card, .ph-preset-card, .ph-empty-card,
+.ph-compare-col, .dash-kpi-card, .ext-agent-card, .stage-card,
+.cue-stage-card, .direct-approval-card, .ai-note-action-card, .me-profile-card {
+  background: linear-gradient(150deg, var(--nuc-panel-2), var(--nuc-panel) 60%);
+  border: 1px solid var(--nuc-line);
+  border-radius: 4px;
+  clip-path: var(--nuc-clip);
+  box-shadow: var(--ph-shadow-sm);
+}
+.ph-account-card:hover, .ph-preset-card:hover, .ph-action-tile:hover {
+  border-color: var(--nuc-line-strong);
+  box-shadow: var(--nuc-glow);
+}
+.ph-account-card.is-active, .account-row.active {
+  border-color: var(--nuc-green);
+  background: linear-gradient(150deg, rgba(57, 255, 160, 0.16), rgba(34, 230, 255, 0.06));
+  box-shadow: var(--nuc-glow);
+}
+.account-row {
+  background: var(--nuc-panel);
+  border: 1px solid var(--nuc-line);
+  border-radius: 4px;
+  clip-path: var(--nuc-clip-sm);
+}
+.account-row:hover { background: var(--nuc-panel-2); border-color: var(--nuc-line-strong); }
+.account-row.logged-out, .account-row.logged-out:hover { background: rgba(255, 84, 112, 0.07); }
+.ph-action-tile {
+  background: var(--nuc-panel);
+  border: 1px solid var(--nuc-line);
+  border-radius: 4px;
+  clip-path: var(--nuc-clip-sm);
+  color: var(--nuc-text);
+}
+.ph-cat-pill, .ph-tag-pill, .ph-provider-pill, .ph-live-chip, .ph-unlimited-badge,
+.group-count-pill, .group-status-pill, .cue-proto-pill, .shortcut-pill {
+  border-radius: 3px;
+  font-family: var(--nuc-mono);
+  letter-spacing: 0.03em;
+}
+.ph-cat-pill { background: var(--nuc-panel); border: 1px solid var(--nuc-line); color: var(--nuc-sub); }
+.ph-cat-pill.active {
+  background: rgba(57, 255, 160, 0.18); color: var(--nuc-green);
+  border-color: var(--nuc-green); box-shadow: var(--nuc-glow);
+}
+.ph-live-chip, .ph-unlimited-badge {
+  background: rgba(57, 255, 160, 0.16); color: var(--nuc-green);
+  border: 1px solid var(--nuc-line-strong);
+}
+.ph-quota-bar, .mini-quota-track { background: rgba(57, 255, 160, 0.14); border-radius: 2px; }
+.ph-quota-fill, .mini-quota-fill {
+  background: linear-gradient(90deg, var(--nuc-green-dim), var(--nuc-cyan));
+  box-shadow: 0 0 8px rgba(57, 255, 160, 0.7);
+}
+
+/* ---- status lights ---- */
+.ph-status-dot.online, .status-dot.online, .cookie-expiry-dot, .group-chip-dot,
+.desktop-control-dot, .brain-rail-dot, .lg-dock-dot {
+  background: var(--nuc-green);
+  box-shadow: 0 0 8px var(--nuc-green), 0 0 18px rgba(57, 255, 160, 0.55);
+  animation: nuc-pulse 2.2s ease-in-out infinite;
+}
+@keyframes nuc-pulse {
+  0%, 100% { box-shadow: 0 0 6px var(--nuc-green), 0 0 14px rgba(57, 255, 160, 0.45); }
+  50% { box-shadow: 0 0 11px var(--nuc-green), 0 0 26px rgba(57, 255, 160, 0.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ph-status-dot.online, .status-dot.online, .desktop-control-dot { animation: none; }
+}
+
+/* ---- buttons & inputs ---- */
+.btn, .mini-btn, .ghost-icon-btn, .icon-btn, .ph-btn-ghost, .ph-icon-btn {
+  background: var(--nuc-panel-2);
+  border: 1px solid var(--nuc-line);
+  color: var(--nuc-text);
+  border-radius: 4px;
+  clip-path: var(--nuc-clip-sm);
+}
+.btn:hover, .mini-btn:hover, .ghost-icon-btn:hover, .icon-btn:hover {
+  background: var(--nuc-panel-3); border-color: var(--nuc-line-strong); color: var(--nuc-green);
+}
+.btn.primary, .ph-btn-primary, .ph-hero-add-btn, .group-send-btn {
+  background: linear-gradient(135deg, #17c97a, #0a8f5c);
+  border: 1px solid var(--nuc-green);
+  color: #02120a;
+  font-weight: 700;
+  border-radius: 4px;
+  clip-path: var(--nuc-clip-sm);
+  box-shadow: var(--nuc-glow);
+}
+.btn.primary:hover, .ph-btn-primary:hover, .group-send-btn:hover {
+  background: linear-gradient(135deg, var(--nuc-green), #17c97a); color: #02120a;
+}
+.btn.danger, .ph-btn-danger { border-color: rgba(255, 84, 112, 0.55); color: #ff8fa3; background: rgba(255, 84, 112, 0.1); }
+.modal-input, .ph-input, .ph-textarea, .group-chat-input, .composer-input-box,
+.chat-search-input, .mobile-search-input, .wx-search-input, .group-approval-input,
+input[type="text"], input[type="search"], input[type="password"], textarea, select {
+  background: #03130c;
+  border: 1px solid var(--nuc-line);
+  color: var(--nuc-text);
+  border-radius: 4px;
+  caret-color: var(--nuc-green);
+}
+.modal-input:focus, .ph-input:focus, .ph-textarea:focus, .group-chat-input:focus,
+input:focus, textarea:focus, select:focus {
+  border-color: var(--nuc-green);
+  box-shadow: 0 0 0 1px var(--nuc-green), var(--nuc-glow);
+  outline: none;
+}
+::placeholder { color: var(--nuc-muted); }
+
+/* ---- modals, drawers, popovers ---- */
+.modal-card, .ph-modal-card, .ph-lock-card, .inline-modal, .account-modal-card,
+.group-modal-card, .dashboard-modal-card, .media-preview-modal-card,
+.direct-topics-popover, .group-mention-menu, .wx-quota-popover, .mobile-quick-menu {
+  background: linear-gradient(160deg, #08231a, #04150e 65%);
+  border: 1px solid var(--nuc-line-strong);
+  border-radius: 6px;
+  clip-path: var(--nuc-clip);
+  box-shadow: 0 0 28px rgba(57, 255, 160, 0.14), 0 30px 70px rgba(0, 0, 0, 0.7);
+  color: var(--nuc-text);
+}
+.modal-desc, .ph-modal-sub, .ph-lock-sub { color: var(--nuc-sub); }
+.update-notes, .cookie-detail-box, .diag-preview-box, .md-pre, .md-code-block {
+  background: #020d08; border: 1px solid var(--nuc-line); color: var(--nuc-sub);
+  font-family: var(--nuc-mono);
+}
+.download-toast {
+  background: var(--nuc-panel-2); border: 1px solid var(--nuc-line-strong);
+  color: var(--nuc-text); border-radius: 4px; clip-path: var(--nuc-clip-sm);
+  box-shadow: var(--nuc-glow);
+}
+.empty-icon-circle, .avatar.pending-identity {
+  background: var(--nuc-panel-2); border: 1px solid var(--nuc-line); color: var(--nuc-green);
+}
+/* QR codes stay on white so they remain scannable */
+.xiaodou-qr-box, .sync-qr-box, .community-qr-frame, .im-qr-box img,
+.media-preview-pdf, .media-preview-pdf-page-img { background: #ffffff; }
+
+/* ---- group chat / messages ---- */
+.group-bubble {
+  background: var(--nuc-panel-2);
+  border: 1px solid var(--nuc-line);
+  border-radius: 4px;
+  clip-path: var(--nuc-clip-sm);
+  color: var(--nuc-text);
+}
+.group-msg-name, .group-member-chip, .group-provider-tag {
+  font-family: var(--nuc-mono); color: var(--nuc-cyan);
+}
+.group-member-chip, .group-target-chip {
+  background: rgba(34, 230, 255, 0.09);
+  border: 1px solid rgba(34, 230, 255, 0.35);
+  border-radius: 3px;
+}
+.group-composer, .cue-direct-composer, .wx-group-composer {
+  background: rgba(4, 21, 14, 0.95);
+  border-top: 1px solid var(--nuc-line-strong);
+}
+.md-inline-code { background: rgba(57, 255, 160, 0.12); color: var(--nuc-green); font-family: var(--nuc-mono); }
+.md-link { color: var(--nuc-cyan); }
+.dash-kpi-val { color: var(--nuc-green); font-family: var(--nuc-mono); text-shadow: 0 0 14px rgba(57, 255, 160, 0.45); }
+.dash-table th { font-family: var(--nuc-mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--nuc-sub); }
+
+/* ---- privacy lock: reactor core gate ---- */
+.ph-lock-overlay {
+  background:
+    radial-gradient(circle at 50% 38%, rgba(57, 255, 160, 0.16), transparent 46%),
+    repeating-linear-gradient(0deg, rgba(57, 255, 160, 0.03) 0 1px, transparent 1px 3px),
+    var(--nuc-bg);
+}
+.ph-pin-dot { border: 1px solid var(--nuc-line-strong); background: transparent; }
+.ph-pin-dot.filled, .ph-pin-dot.on { background: var(--nuc-green); box-shadow: var(--nuc-glow); }
+.ph-key-btn {
+  background: var(--nuc-panel); border: 1px solid var(--nuc-line); color: var(--nuc-text);
+  border-radius: 4px; clip-path: var(--nuc-clip-sm); font-family: var(--nuc-mono);
+}
+.ph-key-btn:active { background: rgba(57, 255, 160, 0.2); color: var(--nuc-green); }
