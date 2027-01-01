@@ -2079,7 +2079,7 @@ type ProviderLogoSpec = {
 };
 
 const PROVIDER_LOGOS: Record<string, ProviderLogoSpec> = {
-  muse: { src: "/logos/muse.png", fullBleed: true, tile: 0.85 },
+  muse: { src: "/logos/muse.png", fullBleed: true, tile: 0.79 },
   hark: { src: "/logos/hark.svg", fullBleed: false, monoDark: true },
   cue: { src: "/logos/cue.png", fullBleed: true, tile: 0.8 },
   xiaodou: { src: "/logos/xiaodou.png", fullBleed: true, tile: 0.79 },

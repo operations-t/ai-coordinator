@@ -4774,6 +4774,34 @@ body,
   transform: translateY(0);
 }
 
+/* A phone has no hover, and the bubble cuts off what hangs beside it: there the buttons are a quiet row inside. */
+.mobile-shell .group-bubble .group-save-ctx-wrap {
+  position: static;
+  display: flex;
+  gap: 2px;
+  margin: 4px -9px -7px;
+  padding: 0;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.mobile-shell .group-bubble.user .group-save-ctx-wrap {
+  justify-content: flex-end;
+}
+
+.mobile-shell .group-save-ctx-wrap .group-pin-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.mobile-shell .group-save-ctx-wrap .group-pin-icon-btn::after {
+  content: none;
+}
+
 @keyframes group-sync-spin {
   to {
     transform: rotate(360deg);
@@ -5337,7 +5365,7 @@ body,
 .target-category-badge {
   min-width: 22px;
   height: 22px;
-  padding: 0 3px;
+  padding: 0 2px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -6852,6 +6880,11 @@ body,
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: center;
+}
+
+/* The status dot sits on the icon's corner. */
+.wx-rail-util-btn .wx-rail-icon {
+  overflow: visible;
 }
 
 .sync-rail-dot {
@@ -8645,6 +8678,13 @@ body,
   flex-shrink: 0;
 }
 
+.wx-desktop #direct-search-toggle-btn,
+.wx-desktop #direct-export-md-btn,
+.wx-desktop #cue-refresh-status-btn {
+  width: 28px;
+  padding: 0;
+}
+
 .wx-desktop .cue-direct-identity,
 .wx-desktop .wx-direct-ident {
   display: flex;
@@ -9408,9 +9448,9 @@ body,
 }
 
 .wx-mobile .wx-mob-chat-row .wx-chat-avatar {
+  flex-basis: 44px;
   width: 44px;
   height: 44px;
-  border-radius: 7px;
 }
 
 .wx-mobile .wx-mob-chat-row .wx-chat-name {
@@ -13105,10 +13145,6 @@ body.wx-col-resizing * {
 .wx-mobile .wx-mob-chat-row.active {
   background: var(--wx-mob-active);
   border-color: color-mix(in srgb, var(--primary) 35%, var(--glass-border));
-}
-
-.wx-mobile .wx-mob-chat-row .wx-chat-avatar {
-  border-radius: 12px;
 }
 
 .wx-mobile .wx-mob-chat-row .wx-brand-tag {

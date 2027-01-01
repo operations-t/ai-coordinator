@@ -17,8 +17,8 @@
 - The Android account screen and the browser extension's side panel use the
   same colours and shapes.
 - Fixed: on phones the PIN lock covers the whole screen; the quote, copy and
-  save buttons beside group messages can be clicked; warning and error
-  colours show in the dark theme.
+  save buttons of group messages can be clicked, and phones show them under
+  each message; warning and error colours show in the dark theme.
 
 ## AI Coordinator 0.1.0
 
