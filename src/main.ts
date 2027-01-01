@@ -53,7 +53,10 @@ if (typeof window !== "undefined") {
 }
 import "./styles.css";
 import "./prime_hub.css";
-import "./nuclear.css"; // AI Coordinator nuclear reactor theme (must stay last)
+import "./fusion.css"; // nuclear + space theme: tokens and skin (must stay last)
+import { accentTokens } from "./accent";
+import { initCosmos } from "./cosmos";
+import { syncOrbitMotion } from "./orbit_map";
 import {
   ICON_PH_ACCOUNTS,
   ICON_PH_BROADCAST,
@@ -2066,13 +2069,20 @@ let groupRoundExpanded = false;
 const cueDirectDrafts: Record<string, string> = {};
 const directAttachedFiles: Record<string, DirectDraftAttachment[]> = {};
 
-type ProviderLogoSpec = { src: string; fullBleed: boolean; monoDark?: boolean };
+type ProviderLogoSpec = {
+  src: string;
+  /** The picture brings its own coloured tile. */
+  fullBleed: boolean;
+  monoDark?: boolean;
+  /** How much of the picture's width that tile fills; the rest is an empty margin. */
+  tile?: number;
+};
 
 const PROVIDER_LOGOS: Record<string, ProviderLogoSpec> = {
-  muse: { src: "/logos/muse.png", fullBleed: true },
+  muse: { src: "/logos/muse.png", fullBleed: true, tile: 0.79 },
   hark: { src: "/logos/hark.svg", fullBleed: false, monoDark: true },
-  cue: { src: "/logos/cue.png", fullBleed: true },
-  xiaodou: { src: "/logos/xiaodou.png", fullBleed: true },
+  cue: { src: "/logos/cue.png", fullBleed: true, tile: 0.8 },
+  xiaodou: { src: "/logos/xiaodou.png", fullBleed: true, tile: 0.79 },
   dot: { src: "/logos/dot.png", fullBleed: false },
   gemini: { src: "/logos/gemini.svg", fullBleed: true },
 };
@@ -2570,7 +2580,7 @@ function loadSavedThemeMode(): ThemeMode {
   } catch {
     // ignore storage errors
   }
-  return "system";
+  return "dark";
 }
 
 function effectiveTheme(): "light" | "dark" {
@@ -2609,6 +2619,7 @@ function cycleThemeMode(): void {
     // ignore storage errors
   }
   applyTheme();
+  applyAppearance();
   rerenderPreservingScroll();
 }
 
@@ -2616,17 +2627,19 @@ applyTheme();
 
 const APPEARANCE_STORAGE_KEY = "maam_appearance_v1";
 const ACCENT_PRESETS: Array<{ label: string; color: string }> = [
-  { label: "Violet", color: "#6d28d9" },
-  { label: "Tech Blue", color: "#2563eb" },
-  { label: "Teal", color: "#0891b2" },
-  { label: "Emerald", color: "#10b981" },
-  { label: "Warm Orange", color: "#f97316" },
-  { label: "Neon Pink", color: "#ec4899" },
-  { label: "Minimal Gray", color: "#64748b" },
+  { label: "Cherenkov Blue", color: "#58c4ff" },
+  { label: "Reactor Green", color: "#34e39a" },
+  { label: "Solar Gold", color: "#ffc24b" },
+  { label: "Plasma Pink", color: "#ff6fa8" },
+  { label: "Nebula Violet", color: "#a78bff" },
+  { label: "Ion Teal", color: "#2fd9d0" },
+  { label: "Lunar Gray", color: "#a9b6cf" },
 ];
+/** Saved by earlier versions for everyone who never picked an accent. */
+const OLD_DEFAULT_ACCENT = "#2563eb";
 
 const DEFAULT_APPEARANCE: AppearanceConfig = {
-  accent: "#2563eb",
+  accent: "#58c4ff",
   density: "comfortable",
   glassBlurPx: 28,
   reduceMotion: false,
@@ -2638,9 +2651,10 @@ function loadAppearanceConfig(): AppearanceConfig {
     const raw = localStorage.getItem(APPEARANCE_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_APPEARANCE };
     const parsed = JSON.parse(raw) as Partial<AppearanceConfig>;
+    const savedAccent = typeof parsed.accent === "string" ? parsed.accent.trim().toLowerCase() : "";
     const accent =
-      typeof parsed.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(parsed.accent.trim())
-        ? parsed.accent.trim()
+      /^#[0-9a-f]{6}$/.test(savedAccent) && savedAccent !== OLD_DEFAULT_ACCENT
+        ? savedAccent
         : DEFAULT_APPEARANCE.accent;
     const density: AppearanceDensity = parsed.density === "compact" ? "compact" : "comfortable";
     const glassBlurPx = Number.isFinite(Number(parsed.glassBlurPx))
@@ -2660,30 +2674,14 @@ function loadAppearanceConfig(): AppearanceConfig {
 
 let appearanceConfig: AppearanceConfig = loadAppearanceConfig();
 
-function darkenHex(hex: string, ratio = 0.14): string {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return hex;
-  const r = Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * (1 - ratio)));
-  const g = Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * (1 - ratio)));
-  const b = Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * (1 - ratio)));
-  return `#${[r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
-}
-
-function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return `rgba(37, 99, 235, ${alpha})`;
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
 function applyAppearance(): void {
   const rootEl = document.documentElement;
-  rootEl.style.setProperty("--primary", appearanceConfig.accent);
-  rootEl.style.setProperty("--primary-hover", darkenHex(appearanceConfig.accent, 0.14));
-  rootEl.style.setProperty("--primary-soft", hexToRgba(appearanceConfig.accent, 0.14));
-  rootEl.style.setProperty("--accent", appearanceConfig.accent);
+  const accent = accentTokens(appearanceConfig.accent, effectiveTheme());
+  rootEl.style.setProperty("--primary", accent.primary);
+  rootEl.style.setProperty("--primary-hover", accent.hover);
+  rootEl.style.setProperty("--primary-soft", accent.soft);
+  rootEl.style.setProperty("--on-primary", accent.onPrimary);
+  rootEl.style.setProperty("--accent", accent.primary);
   rootEl.style.setProperty("--glass-blur", `${appearanceConfig.glassBlurPx}px`);
   rootEl.dataset.density = appearanceConfig.density;
   rootEl.dataset.reduceMotion = appearanceConfig.reduceMotion ? "true" : "false";
@@ -2715,6 +2713,7 @@ applyAppearance();
 systemDarkQuery.addEventListener("change", () => {
   if (themeMode === "system") {
     applyTheme();
+    applyAppearance();
     if (snapshot) {
       rerenderPreservingScroll();
     }
@@ -4481,28 +4480,11 @@ function renderGroupAvatarGrid(
     .map((m) => {
       const meta = resolveMemberMeta(state, m);
       const avUrl = resolveAccountAvatarUrl(meta.acc);
-      if (avUrl) {
-        return `<span class="wx-gg-cell"><img src="${escapeHtml(avUrl)}" alt="" /></span>`;
-      }
-      const ch = Array.from((meta.alias || "A").trim())[0] || "A";
-      const pid = m.providerId;
-      const tone =
-        pid === "cue"
-          ? "cue"
-          : pid === "hark"
-            ? "hark"
-            : pid === "muse"
-              ? "muse"
-              : pid === "xiaodou"
-                ? "xiaodou"
-                : pid === "dot"
-                  ? "dot"
-                  : pid === "gemini"
-                    ? "cue"
-                    : pid === "api" || pid === "cli"
-                  ? "ext"
-                  : "default";
-      return `<span class="wx-gg-cell ${tone}">${escapeHtml(ch.toUpperCase())}</span>`;
+      const initial = (Array.from((meta.alias || "A").trim())[0] || "A").toUpperCase();
+      const face = avUrl
+        ? `<img src="${escapeHtml(avUrl)}" alt="" />`
+        : renderFaceLogo(state, meta.acc?.providerId) || escapeHtml(initial);
+      return `<span class="wx-gg-cell">${face}</span>`;
     })
     .join("");
   return `<div class="wx-group-grid count-${members.length} ${sizeClass}">${cells}</div>`;
@@ -4684,7 +4666,7 @@ function renderDesktopLeftRail(state: ManagerSnapshot): string {
       `;
     } else {
       const logoHtml = prov
-        ? renderProviderLogo(prov, "lg-dock-provider-logo")
+        ? renderRoundLogo(prov)
         : `<span class="lg-dock-provider-fallback">${escapeHtml(Array.from(p.label.trim())[0] ?? "A")}</span>`;
       iconInner = `
         <span class="lg-dock-app-tile ai-prov ${unsupported ? "is-unsupported" : ""}">${logoHtml}</span>
@@ -5275,15 +5257,14 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
           ${(() => {
             const av = resolveAccountAvatarUrl(acc);
             return `<div class="wx-chat-avatar ${av ? "has-photo" : ""} ${isAlertSub ? "warn" : ""}">
-            ${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}
-            <span class="wx-micro-badge">${renderProviderLogo(prov, "wx-micro-logo")}</span>
+            ${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" /><span class="wx-micro-badge">${renderProviderLogo(prov, "wx-micro-logo")}</span>` : renderFaceLogo(state, acc.providerId)}
             ${unread > 0 ? renderUnreadBadgeHtml(unread) : renderPresencePip(presence)}
           </div>`;
           })()}
           <div class="wx-chat-body">
             <div class="wx-chat-top">
               <span class="wx-chat-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
-              <span class="wx-brand-tag ${lightweight ? "proto" : "web"}">${escapeHtml(localizeProviderShortName(prov))}${lightweight ? t(" ⚡ Direct") : t(" · Web")}</span>
+              <span class="wx-brand-tag ${lightweight ? "proto" : "web"}" title="${escapeHtml(localizeProviderShortName(prov))}">${lightweight ? tHtml("⚡ Direct") : tHtml("Web")}</span>
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
             </div>
             <div class="wx-chat-sub">
@@ -5511,7 +5492,7 @@ function renderDesktopContactsTab(
                                 ${(() => {
                                   const av = resolveAccountAvatarUrl(acc);
                                   return `<div class="wx-contact-avatar ${av ? "has-photo" : ""} ${isAlertSub ? "warn" : ""}">
-                                  ${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}
+                                  ${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : renderFaceLogo(state, acc.providerId)}
                                   ${renderPresencePip(presence)}
                                 </div>`;
                                 })()}
@@ -6034,7 +6015,7 @@ function renderDesktopDetailDrawer(
                     ${(() => {
                       const av = resolveAccountAvatarUrl(accRec);
                       return `<span class="wx-drawer-grid-avatar ${av ? "has-photo" : ""}">
-                      ${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(ch.toUpperCase())}" />` : `<span>${escapeHtml(ch.toUpperCase())}</span>`}
+                      ${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" data-avatar-fallback="${escapeHtml(ch.toUpperCase())}" />` : renderFaceLogo(state, accRec?.providerId) || `<span>${escapeHtml(ch.toUpperCase())}</span>`}
                       ${mPresence ? renderPresencePip(mPresence) : ""}
                     </span>`;
                     })()}
@@ -6249,7 +6230,7 @@ function renderDesktopStageArea(
             ? renderPrimeBroadcastView(state, "desktop", (a) => usesNativeDirectStage(a))
             : renderPrimeCompareView(state, "desktop", (a) => usesNativeDirectStage(a));
     return `
-      <main class="wx-stage">
+      <main class="wx-stage is-open-sky">
         <div class="wx-stage-split">
           <div class="wx-stage-primary">${viewHtml}</div>
         </div>
@@ -7179,8 +7160,20 @@ function resolveAccountAvatarUrl(
   return undefined;
 }
 
+/** A platform's logo cut to a circle, enlarged so that a tile inside the picture reaches the edge. */
+function renderRoundLogo(provider: ProviderInfo): string {
+  const zoom = (1 / (PROVIDER_LOGOS[provider.id]?.tile ?? 1)).toFixed(2);
+  return `<span class="wx-face" style="--zoom:${zoom}">${renderProviderLogo(provider, "wx-face-logo")}</span>`;
+}
+
+/** The platform's logo: the face of an account that has no photo of its own. */
+function renderFaceLogo(state: ManagerSnapshot, providerId: string | undefined): string {
+  const prov = state.providers.find((p) => p.id === providerId);
+  return prov ? renderRoundLogo(prov) : "";
+}
+
 function renderMemberAvatarNode(
-  _state: ManagerSnapshot,
+  state: ManagerSnapshot,
   acc: AccountRecord | undefined,
   fallbackName: string,
   extraClass = "",
@@ -7197,7 +7190,8 @@ function renderMemberAvatarNode(
   if (avUrl) {
     return `<div class="avatar has-photo ${escapeHtml(extraClass)}"><img src="${escapeHtml(avUrl)}" class="avatar-photo" alt="" draggable="false" data-avatar-fallback="${escapeHtml(initial)}" /></div>`;
   }
-  return `<div class="avatar ${cls} ${escapeHtml(extraClass)}">${escapeHtml(initial)}</div>`;
+  const logo = renderFaceLogo(state, acc?.providerId);
+  return `<div class="avatar ${logo ? "has-logo" : cls} ${escapeHtml(extraClass)}">${logo || escapeHtml(initial)}</div>`;
 }
 
 function effectiveSwitchingKey(state: ManagerSnapshot): AccountKey | null {
@@ -9570,7 +9564,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <div class="appearance-row-head">
           <div>
             <div class="appearance-title">${tHtml("Theme Mode")}</div>
-            <div class="appearance-sub">${tHtml("Global light / dark frosted glass canvas")}</div>
+            <div class="appearance-sub">${tHtml("Light, dark, or the same as your system")}</div>
           </div>
           <div class="appearance-seg" role="group">
             ${(["light", "dark", "system"] as const)
@@ -9660,14 +9654,14 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
         <label class="setting-row" style="padding:0;" for="appearance-reduce-motion">
           <div>
             <div class="appearance-title">${tHtml("Reduce Motion")}</div>
-            <div class="appearance-sub">${tHtml("Disable slide and fade transitions")}</div>
+            <div class="appearance-sub">${tHtml("Stops the orbits, slides and fades")}</div>
           </div>
           <input id="appearance-reduce-motion" class="setting-checkbox" type="checkbox" ${appearanceConfig.reduceMotion ? "checked" : ""} />
         </label>
         <label class="setting-row" style="padding:4px 0 0;" for="appearance-perf-mode">
           <div>
             <div class="appearance-title">${tHtml("Performance Mode")}</div>
-            <div class="appearance-sub">${tHtml("Disable blur and ambient glow to save GPU when running multiple sessions")}</div>
+            <div class="appearance-sub">${tHtml("Turns off the sky, glow and blur. Helps when many sessions are open.")}</div>
           </div>
           <input id="appearance-perf-mode" class="setting-checkbox" type="checkbox" ${appearanceConfig.performanceMode ? "checked" : ""} />
         </label>
@@ -12119,7 +12113,7 @@ function renderModal(state: ManagerSnapshot, provider: ProviderInfo): string {
               ${renderAppLogoSvg("account-modal-logo")}
               <div class="account-modal-head-meta">
                 <div class="modal-title">${tHtml(isReg ? "Register AI Coordinator Account" : "Sign In to AI Coordinator")}</div>
-                <div class="modal-desc">${tHtml(shouldShowProAccountUi(state) ? "Account, Cloud Sync,  Pro Plan" : "Account, Cloud Sync, Sign InManage")}</div>
+                <div class="modal-desc">${tHtml(shouldShowProAccountUi(state) ? "Account, Cloud Sync,  Pro Plan" : "Account, cloud sync and sign-in")}</div>
               </div>
             </div>
             <div class="account-auth-tabs" role="tablist">
@@ -12554,15 +12548,10 @@ function renderAccountRowHtml(
     .filter(Boolean)
     .join(" ");
 
-  const avatarClass = [
-    "avatar",
-    acc.autoAlias ? "pending-identity" : acc.providerId,
-  ].join(" ");
-
   const resolvedAvatarUrl = resolveAccountAvatarUrl(acc);
   const avatarNodeHtml = resolvedAvatarUrl
     ? `<div class="avatar has-photo"><img src="${escapeHtml(resolvedAvatarUrl)}" class="avatar-photo" alt="" draggable="false" /></div>`
-    : `<div class="${avatarClass}">${escapeHtml(avatarText)}</div>`;
+    : `<div class="avatar has-logo">${renderFaceLogo(state, acc.providerId) || escapeHtml(avatarText)}</div>`;
 
   const showManualAliasHint =
     !isLoggedOut &&
@@ -12817,15 +12806,14 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
           ${(() => {
             const av = resolveAccountAvatarUrl(acc);
             return `<div class="wx-chat-avatar ${av ? "has-photo" : ""} ${isAlertSub ? "warn" : ""}">
-            ${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" draggable="false" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`}
-            <span class="wx-micro-badge">${renderProviderLogo(prov, "wx-micro-logo")}</span>
+            ${av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" draggable="false" data-avatar-fallback="${escapeHtml(computeAvatarText(acc))}" /><span class="wx-micro-badge">${renderProviderLogo(prov, "wx-micro-logo")}</span>` : renderFaceLogo(state, acc.providerId)}
             ${unread > 0 ? renderUnreadBadgeHtml(unread) : renderPresencePip(presence)}
           </div>`;
           })()}
           <div class="wx-chat-body">
             <div class="wx-chat-top">
               <span class="wx-chat-name">${escapeHtml(localizeAccountAlias(acc.alias))}</span>
-              <span class="wx-brand-tag ${lightweight ? "proto" : "web"}">${escapeHtml(localizeProviderShortName(prov))}${lightweight ? t(" ⚡ Direct") : t(" · Web")}</span>
+              <span class="wx-brand-tag ${lightweight ? "proto" : "web"}" title="${escapeHtml(localizeProviderShortName(prov))}">${lightweight ? tHtml("⚡ Direct") : tHtml("Web")}</span>
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
             </div>
             <div class="wx-chat-sub">
@@ -16719,11 +16707,6 @@ function render(): void {
     if (showMobileGroupStage) {
       root.innerHTML = `
         <div class="mobile-shell wx-mobile">
-          <div class="lg-blobs lg-blobs-mobile" aria-hidden="true">
-            <div class="lg-blob lg-blob-1"></div>
-            <div class="lg-blob lg-blob-2"></div>
-            <div class="lg-blob lg-blob-3"></div>
-          </div>
           ${renderGroupRightStage(snapshot)}
           ${renderDesktopNoticeToast(snapshot)}
           ${renderDownloadToast()}
@@ -16749,11 +16732,6 @@ function render(): void {
                   : renderMobileContactsTab(snapshot);
       root.innerHTML = `
         <div class="mobile-shell mobile-im-shell wx-mobile">
-          <div class="lg-blobs lg-blobs-mobile" aria-hidden="true">
-            <div class="lg-blob lg-blob-1"></div>
-            <div class="lg-blob lg-blob-2"></div>
-            <div class="lg-blob lg-blob-3"></div>
-          </div>
           <div class="mobile-im-body">${mobileBodyHtml}</div>
           <nav class="mobile-bottom-nav ph-five-tabs" data-lg-lens-axis="x" aria-label="${tHtml("Main navigation")}">
             <button class="mobile-nav-item ${mobileTab === "home" ? "active" : ""}" data-mobile-tab="home" type="button">
@@ -16771,7 +16749,6 @@ function render(): void {
             <button class="mobile-nav-item ${mobileTab === "compare" ? "active" : ""}" data-mobile-tab="compare" type="button">
               <span class="mobile-nav-icon">${ICON_PH_COMPARE}</span>
               <span class="mobile-nav-label">Compare</span>
-              <span class="mobile-nav-label">Office</span>
             </button>
             <button class="mobile-nav-item ${mobileTab === "me" ? "active" : ""}" data-mobile-tab="me" type="button">
               <span class="mobile-nav-icon">${ICON_ME}${hasAppUpdate ? `<span class="update-dot" aria-hidden="true"></span>` : ""}</span>
@@ -16805,11 +16782,6 @@ function render(): void {
       : null;
     root.innerHTML = `
       <div class="desktop-shell wx-desktop ${snapshot.platform === "windows" ? "is-windows" : snapshot.platform === "macos" ? "is-macos" : ""}">
-        <div class="lg-blobs" aria-hidden="true">
-          <div class="lg-blob lg-blob-1"></div>
-          <div class="lg-blob lg-blob-2"></div>
-          <div class="lg-blob lg-blob-3"></div>
-        </div>
         <div class="wx-top-edge-drag" data-wx-drag="1" aria-hidden="true"></div>
         ${renderDesktopTopCapsuleBar(snapshot)}
         <div class="wx-workspace-body">
@@ -16971,6 +16943,7 @@ function render(): void {
     }
   }
   restoreScrollPosition();
+  syncOrbitMotion();
   lastRenderedModalKind = modal.kind;
   shouldAnimateModal = false;
   if (
@@ -27940,6 +27913,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
         localStorage.setItem(THEME_STORAGE_KEY, themeMode);
       } catch {}
       applyTheme();
+      applyAppearance();
       rerenderPreservingScroll();
     });
   });
@@ -28329,12 +28303,12 @@ function renderFatalBootstrapError(error: unknown): void {
   if (!root) return;
   root.innerHTML = `
     <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;">
-      <div style="max-width:520px;width:100%;background:var(--wx-panel-bg,#fff);border:1px solid var(--wx-border,rgba(0,0,0,0.12));border-radius:14px;padding:22px 24px;box-shadow:0 12px 32px rgba(0,0,0,0.08);">
+      <div style="max-width:520px;width:100%;background:var(--fx-hull);border:1px solid var(--fx-line-2);border-radius:18px;padding:22px 24px;">
         <div style="font-size:16px;font-weight:700;margin-bottom:8px;">${tHtml("Failed to load local account data")}</div>
-        <div style="font-size:12.5px;color:var(--wx-text-sub,#666);line-height:1.55;margin-bottom:12px;">
+        <div style="font-size:12.5px;color:var(--fx-sub);line-height:1.55;margin-bottom:12px;">
           ${tHtml("To prevent data loss, writes were halted and your existing accounts.db / accounts.json.bak files were kept. Make sure no other process locks them or check disk permissions.")}
         </div>
-        <pre style="margin:0 0 14px;padding:10px 12px;border-radius:8px;background:rgba(220,38,38,0.08);color:#b91c1c;font-size:12px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(errText)}</pre>
+        <pre style="margin:0 0 14px;padding:10px 12px;border-radius:10px;background:var(--danger-soft);color:var(--danger);font-size:12px;white-space:pre-wrap;word-break:break-word;user-select:text;">${escapeHtml(errText)}</pre>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button id="boot-copy-err-btn" class="btn" type="button">${tHtml("Copy Error")}</button>
           <button id="boot-retry-btn" class="btn primary" type="button">${tHtml("Retry")}</button>
@@ -29013,6 +28987,7 @@ async function bootstrap(): Promise<void> {
     return;
   }
   document.documentElement.dataset.platform = snapshot.platform;
+  initCosmos();
   syncAndroidDocumentZoom(clampUiZoomPercent(snapshot.settings.uiZoomPercent));
   applyTheme();
   applyAppearance();

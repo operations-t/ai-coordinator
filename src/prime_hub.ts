@@ -1,3 +1,4 @@
+import { renderAtom, renderFusionCore, renderOrbitMap, type OrbitItem } from "./orbit_map";
 import type { AccountKey, AccountRecord, ManagerSnapshot, ProviderInfo } from "./types";
 
 export type PrimeCategory = "all" | "work" | "personal" | "research" | "creator";
@@ -417,20 +418,32 @@ export function renderCategoryFilterBar(
 // 1. HOME HUB VIEW (Mobile + Desktop)
 // ---------------------------------------------------------------------------
 
-function countConnectedAccounts(state: ManagerSnapshot): number {
-  return state.accounts.filter((a) => a.authState === "authenticated").length;
-}
-
-function countActivePlatforms(state: ManagerSnapshot): number {
-  const ids = new Set<string>();
-  for (const acc of state.accounts) {
-    ids.add(acc.providerId);
-  }
-  return ids.size;
-}
-
 function formatCategoryLabel(cat: Exclude<PrimeCategory, "all">): string {
   return cat.charAt(0).toUpperCase() + cat.slice(1);
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** Everything the Hub shows about one account, worked out once for the map and the card. */
+function describeHubAccount(acc: AccountRecord, providerMap: Map<string, ProviderInfo>, isNative: boolean) {
+  const prov = providerMap.get(acc.providerId);
+  const provName = prov?.shortName || prov?.name || acc.providerId;
+  const brandKey = prov ? detectAiBrandKey(prov) : null;
+  const signedIn = acc.authState === "authenticated";
+  const fuel = typeof acc.quotaPercent === "number" ? Math.min(100, Math.max(0, acc.quotaPercent)) : null;
+  return {
+    provName,
+    signedIn,
+    fuel,
+    badgeHtml: brandKey
+      ? renderAiBrandSvg(brandKey)
+      : `<span class="ph-brand-badge ph-brand-custom">${escapeHtml(provName.slice(0, 1).toUpperCase())}</span>`,
+    status: !signedIn ? "Sign in needed" : fuel === null ? "Signed in" : fuel === 0 ? "Quota used up" : `${fuel}% left`,
+    modeLabel: isNative ? "Direct" : "Web",
+    openAttrs: `data-ph-open-provider="${escapeHtml(acc.providerId)}" data-ph-open-uuid="${escapeHtml(acc.uuid)}"`,
+  };
 }
 
 function renderHubAccountCard(
@@ -439,47 +452,95 @@ function renderHubAccountCard(
   providerMap: Map<string, ProviderInfo>,
   isNative: boolean
 ): string {
-  const prov = providerMap.get(acc.providerId);
-  const provName = prov?.shortName || prov?.name || acc.providerId;
-  const brandKey = prov ? detectAiBrandKey(prov) : null;
-  const badgeHtml = brandKey
-    ? renderAiBrandSvg(brandKey, "ph-card-brand")
-    : `<span class="ph-brand-badge ph-brand-custom ph-card-brand">${escapeHtml(provName.slice(0, 1).toUpperCase())}</span>`;
+  const info = describeHubAccount(acc, providerMap, isNative);
   const cat = getAccountCategory(acc.providerId, acc.uuid);
-  const isConnected = acc.authState === "authenticated";
-  const isActive =
-    state.activeAccount?.providerId === acc.providerId && state.activeAccount?.uuid === acc.uuid;
-  const quotaPct = typeof acc.quotaPercent === "number" ? Math.min(100, Math.max(0, acc.quotaPercent)) : null;
+  const isActive = getActiveAccountKeyMatch(state.activeAccount, acc);
+  const statusTone = !info.signedIn || (info.fuel !== null && info.fuel <= 15) ? "is-warn" : "";
 
   return `
-    <div class="ph-account-card ${isActive ? "is-active" : ""}" data-ph-open-provider="${escapeHtml(acc.providerId)}" data-ph-open-uuid="${escapeHtml(acc.uuid)}" role="button" tabindex="0">
-      <div class="ph-account-avatar-wrap">
-        ${badgeHtml}
-        <span class="ph-status-dot ${isConnected ? "online" : "idle"}" title="${isConnected ? "Connected" : "Sign in needed"}"></span>
-      </div>
+    <div class="ph-account-card ${isActive ? "is-active" : ""} ${info.signedIn ? "" : "is-away"}">
+      ${renderAtom(info.badgeHtml, info.signedIn, info.fuel)}
       <div class="ph-account-main">
-        <div class="ph-account-top">
-          <span class="ph-account-name">${escapeHtml(acc.alias)}</span>
-          ${isActive ? `<span class="ph-live-chip">Current</span>` : ""}
-        </div>
-        <div class="ph-account-meta">
-          <span class="ph-provider-pill">${escapeHtml(provName)}</span>
-          <button class="ph-tag-pill ph-tag-${cat}" data-ph-cycle-tag-provider="${escapeHtml(acc.providerId)}" data-ph-cycle-tag-uuid="${escapeHtml(acc.uuid)}" title="Tap to switch category" type="button">${escapeHtml(formatCategoryLabel(cat))}</button>
-          <span class="ph-mode-text">${isNative ? "Native" : "Isolated"}</span>
-        </div>
-        <div class="ph-account-status-row">
-          <span class="ph-conn-text ${isConnected ? "is-ok" : ""}">
-            ${isConnected ? "Connected · Session saved" : "Open to sign in"}
-          </span>
+        <button class="ph-account-open" ${info.openAttrs} type="button">${escapeHtml(acc.alias)}</button>
+        <div class="ph-account-meta">${escapeHtml(info.provName)} · ${info.modeLabel}${isActive ? ` · <span class="ph-live-chip">Current</span>` : ""}</div>
+      </div>
+      <div class="ph-account-side">
+        <span class="ph-account-status ${statusTone}">${info.status}</span>
+        <button class="ph-tag-pill" data-ph-cycle-tag-provider="${escapeHtml(acc.providerId)}" data-ph-cycle-tag-uuid="${escapeHtml(acc.uuid)}" title="Change category" type="button">${escapeHtml(formatCategoryLabel(cat))}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderHubHero(
+  state: ManagerSnapshot,
+  providerMap: Map<string, ProviderInfo>,
+  isNativeFn: (acc: AccountRecord) => boolean
+): string {
+  const total = state.accounts.length;
+  const signedIn = state.accounts.filter((a) => a.authState === "authenticated").length;
+  const away = total - signedIn;
+  const current = state.accounts.find((a) => getActiveAccountKeyMatch(state.activeAccount, a)) ?? null;
+  const toItem = (acc: AccountRecord): OrbitItem => {
+    const info = describeHubAccount(acc, providerMap, isNativeFn(acc));
+    return {
+      label: acc.alias,
+      title: `Open ${acc.alias} (${info.provName}, ${info.status.toLowerCase()})`,
+      badgeHtml: info.badgeHtml,
+      attrs: info.openAttrs,
+      signedIn: info.signedIn,
+      fuel: info.fuel,
+    };
+  };
+  const others =
+    total > 0
+      ? state.accounts.filter((a) => a !== current).map(toItem)
+      : PRIME_AI_PRESETS.map((p) => ({
+          label: p.name,
+          title: `Add ${p.name}`,
+          badgeHtml: renderAiBrandSvg(p.id),
+          attrs: `data-ph-launch-preset="${escapeHtml(p.id)}"`,
+          signedIn: false,
+          fuel: null,
+          ghost: true,
+        }));
+
+  const title = total === 0 ? "Nothing in orbit yet" : `${plural(total, "account")} in orbit`;
+  const lines =
+    total === 0
+      ? ["Pick an AI to add your first account. Add as many as you like, each one keeps its own sign-in."]
+      : [
+          current ? `<strong>${escapeHtml(current.alias)}</strong> is at the core.` : "",
+          away === 0
+            ? "Every account is signed in."
+            : `${away === 1 ? "The one on the dashed orbit needs" : `The ${away} on the dashed orbit need`} you to sign in.`,
+        ];
+  const caption = total === 0 ? "No accounts yet" : `${signedIn} of ${plural(total, "account")} signed in`;
+
+  return `
+    <section class="fx-hero">
+      <div class="fx-hero-copy">
+        <h1 class="fx-hero-title">${title}</h1>
+        <p class="fx-hero-sub">${lines.filter(Boolean).join(" ")}</p>
+        <div class="fx-hero-actions">
+          <button class="ph-btn ph-btn-primary" data-ph-action="toggle-quick-add" aria-expanded="${quickAddPickerOpen}" type="button">${ICON_PH_PLUS}<span>Add an AI</span></button>
           ${
-            quotaPct !== null
-              ? `<span class="ph-quota-inline"><span class="ph-quota-bar"><span class="ph-quota-fill" style="width:${quotaPct}%"></span></span><span>${quotaPct}%</span></span>`
-              : ""
+            total > 1
+              ? `<button class="ph-btn" data-ph-action="goto-broadcast" type="button">${ICON_PH_BROADCAST}<span>Ask them all</span></button>`
+              : `<button class="ph-btn" data-ph-action="custom-site" type="button">Use another site</button>`
           }
         </div>
+        ${
+          total > 0
+            ? `<ul class="fx-key">
+                <li><span class="fx-key-mark is-fuel"></span>Ring: quota left</li>
+                ${away > 0 ? `<li><span class="fx-key-mark is-away"></span>Dashed: sign in needed</li>` : ""}
+              </ul>`
+            : ""
+        }
       </div>
-      <span class="ph-account-chevron" aria-hidden="true">›</span>
-    </div>
+      ${renderOrbitMap(current ? toItem(current) : null, others, total > 0 ? signedIn / total : 0, caption)}
+    </section>
   `;
 }
 
@@ -489,10 +550,8 @@ export function renderPrimeHomeView(
   isNativeFn: (acc: AccountRecord) => boolean
 ): string {
   const providerMap = new Map(state.providers.map((p) => [p.id, p]));
-  const totalAccounts = state.accounts.length;
-  const connected = countConnectedAccounts(state);
-  const platforms = countActivePlatforms(state);
   const pinEnabled = isPrivacyPinEnabled();
+  const total = state.accounts.length;
 
   const filteredAccounts = state.accounts.filter((acc) => {
     if (activeHomeCategory === "all") return true;
@@ -515,74 +574,25 @@ export function renderPrimeHomeView(
           ? `
         <header class="ph-mobile-topbar">
           <div class="ph-brand-lockup">
-            <img src="/ai-coordinator-logo-rounded.png" alt="AI Coordinator" class="ph-app-mark" draggable="false" />
-            <div>
-              <div class="ph-app-title">AI Coordinator</div>
-              <div class="ph-app-subtitle">REACTOR CONSOLE // ALL AI ACCOUNTS</div>
-            </div>
+            <img src="/ai-coordinator-logo-rounded.png" alt="" class="ph-app-mark" draggable="false" />
+            <div class="ph-app-title">AI Coordinator</div>
           </div>
-          <div class="ph-topbar-actions">
-            <span class="ph-unlimited-badge">∞ Unlimited</span>
-            <button class="ph-icon-btn ${pinEnabled ? "is-armed" : ""}" data-ph-action="lock" title="${pinEnabled ? "Lock workspace" : "Set Privacy PIN"}" type="button">${ICON_PH_LOCK}</button>
-          </div>
+          <button class="ph-icon-btn ${pinEnabled ? "is-armed" : ""}" data-ph-action="lock" title="${pinEnabled ? "Lock workspace" : "Set a privacy PIN"}" aria-label="${pinEnabled ? "Lock workspace" : "Set a privacy PIN"}" type="button">${ICON_PH_LOCK}</button>
         </header>
       `
-          : `
-        <header class="ph-desktop-header">
-          <div class="ph-brand-lockup">
-            <img src="/ai-coordinator-logo-rounded.png" alt="AI Coordinator" class="ph-app-mark" draggable="false" />
-            <div>
-              <h1 class="ph-desktop-title">Prime Workspace</h1>
-              <p class="ph-desktop-sub">Unlimited isolated AI accounts · Muse, ChatGPT, Gemini, Claude, DeepSeek, Grok &amp; Manus</p>
-            </div>
-          </div>
-          <div class="ph-topbar-actions">
-            <span class="ph-unlimited-badge">∞ Unlimited · Free</span>
-            <button class="ph-btn ph-btn-ghost" data-ph-action="lock" type="button">${ICON_PH_LOCK}<span>${pinEnabled ? "Lock Now" : "Privacy Lock"}</span></button>
-            <button class="ph-btn ph-btn-primary" data-ph-action="add-account" type="button">${ICON_PH_PLUS}<span>Add Account</span></button>
-          </div>
-        </header>
-      `
+          : ""
       }
 
       <div class="ph-scroll mobile-im-scroll">
-        <section class="ph-hero-card">
-          <div class="ph-hero-head">
-            <div>
-              <div class="ph-hero-title">Your AI Workspace</div>
-              <div class="ph-hero-sub">Tap any account to jump straight into its isolated session.</div>
-            </div>
-            <button class="ph-hero-add-btn" data-ph-action="toggle-quick-add" type="button">
-              ${ICON_PH_PLUS}<span>Add AI</span>
-            </button>
-          </div>
-          <div class="ph-metrics-grid">
-            <div class="ph-metric">
-              <div class="ph-metric-val">${totalAccounts}<span class="ph-metric-inf">/∞</span></div>
-              <div class="ph-metric-label">Accounts</div>
-            </div>
-            <div class="ph-metric">
-              <div class="ph-metric-val is-ok">${connected}</div>
-              <div class="ph-metric-label">Connected</div>
-            </div>
-            <div class="ph-metric">
-              <div class="ph-metric-val">${platforms}</div>
-              <div class="ph-metric-label">Platforms</div>
-            </div>
-            <button class="ph-metric ph-metric-btn" data-ph-action="lock" type="button">
-              <div class="ph-metric-val ${pinEnabled ? "is-ok" : ""}">${pinEnabled ? "On" : "Off"}</div>
-              <div class="ph-metric-label">PIN Lock</div>
-            </button>
-          </div>
-        </section>
+        ${renderHubHero(state, providerMap, isNativeFn)}
 
         ${
           quickAddPickerOpen
             ? `
-          <section class="ph-quickadd-drawer">
+          <section class="ph-card ph-quickadd-drawer">
             <div class="ph-section-head">
-              <span class="ph-section-title">Choose an AI platform to launch or add</span>
-              <button class="ph-link-btn" data-ph-action="custom-site" type="button">+ Custom URL</button>
+              <h2 class="ph-section-title">Which AI do you want to add?</h2>
+              <button class="ph-link-btn" data-ph-action="custom-site" type="button">Use another site</button>
             </div>
             <div class="ph-preset-grid">
               ${PRIME_AI_PRESETS.map((p) => {
@@ -590,10 +600,10 @@ export function renderPrimeHomeView(
                 return `
                   <button class="ph-preset-card" data-ph-launch-preset="${escapeHtml(p.id)}" type="button">
                     ${renderAiBrandSvg(p.id, "ph-preset-icon")}
-                    <div class="ph-preset-text">
-                      <div class="ph-preset-name">${escapeHtml(p.name)}</div>
-                      <div class="ph-preset-sub">${cnt > 0 ? `${cnt} account${cnt > 1 ? "s" : ""}` : escapeHtml(p.tagline)}</div>
-                    </div>
+                    <span class="ph-preset-text">
+                      <span class="ph-preset-name">${escapeHtml(p.name)}</span>
+                      <span class="ph-preset-sub">${cnt > 0 ? plural(cnt, "account") : escapeHtml(p.tagline)}</span>
+                    </span>
                   </button>
                 `;
               }).join("")}
@@ -603,74 +613,25 @@ export function renderPrimeHomeView(
             : ""
         }
 
+        ${
+          total > 0
+            ? `
         <section class="ph-section">
           <div class="ph-section-head">
-            <span class="ph-section-title">Quick Actions</span>
-            <button class="ph-link-btn" data-ph-action="goto-accounts" type="button">Manage all →</button>
-          </div>
-          <div class="ph-actions-grid">
-            <button class="ph-action-tile" data-ph-action="goto-accounts" type="button">
-              <span class="ph-action-icon ph-ic-blue">${ICON_PH_ACCOUNTS}</span>
-              <span class="ph-action-label">Accounts</span>
-            </button>
-            <button class="ph-action-tile" data-ph-action="prompts" type="button">
-              <span class="ph-action-icon ph-ic-emerald">${ICON_PH_SPARK}</span>
-              <span class="ph-action-label">Prompts</span>
-            </button>
-            <button class="ph-action-tile" data-ph-action="goto-broadcast" type="button">
-              <span class="ph-action-icon ph-ic-cyan">${ICON_PH_BROADCAST}</span>
-              <span class="ph-action-label">Broadcast</span>
-            </button>
-            <button class="ph-action-tile" data-ph-action="goto-compare" type="button">
-              <span class="ph-action-icon ph-ic-amber">${ICON_PH_COMPARE}</span>
-              <span class="ph-action-label">Compare</span>
-            </button>
-            <button class="ph-action-tile" data-ph-action="theme" type="button">
-              <span class="ph-action-icon ph-ic-slate">${ICON_PH_THEME}</span>
-              <span class="ph-action-label">Themes</span>
-            </button>
-            <button class="ph-action-tile" data-ph-action="lock-settings" type="button">
-              <span class="ph-action-icon ph-ic-rose">${ICON_PH_LOCK}</span>
-              <span class="ph-action-label">Privacy Lock</span>
-            </button>
-          </div>
-        </section>
-
-        <section class="ph-section">
-          <div class="ph-section-head">
-            <span class="ph-section-title">AI Platforms</span>
-            <button class="ph-link-btn" data-ph-action="custom-site" type="button">+ Custom Site</button>
-          </div>
-          <div class="ph-platforms-strip">
-            ${PRIME_AI_PRESETS.map((p) => {
-              const cnt = presetCounts.get(p.id) ?? 0;
-              return `
-                <button class="ph-platform-chip ${cnt > 0 ? "has-accounts" : ""}" data-ph-launch-preset="${escapeHtml(p.id)}" type="button">
-                  ${renderAiBrandSvg(p.id, "ph-chip-icon")}
-                  <span class="ph-chip-name">${escapeHtml(p.name)}</span>
-                  ${cnt > 0 ? `<span class="ph-chip-count">${cnt}</span>` : `<span class="ph-chip-plus">+</span>`}
-                </button>
-              `;
-            }).join("")}
-          </div>
-        </section>
-
-        <section class="ph-section">
-          <div class="ph-section-head">
-            <span class="ph-section-title">Your Accounts (${filteredAccounts.length})</span>
-            <button class="ph-pill-cta" data-ph-action="add-account" type="button">${ICON_PH_PLUS}<span>Add Account</span></button>
+            <h2 class="ph-section-title">Accounts <span class="ph-section-count">${total}</span></h2>
+            <div class="ph-section-links">
+              <button class="ph-link-btn" data-ph-action="goto-accounts" type="button">Manage</button>
+              <button class="ph-link-btn" data-ph-action="add-account" type="button">Add account</button>
+            </div>
           </div>
           ${renderCategoryFilterBar(state, activeHomeCategory, "home")}
           ${
             filteredAccounts.length === 0
               ? `
             <div class="ph-empty-card">
-              <div class="ph-empty-title">${activeHomeCategory === "all" ? "No AI accounts yet" : `No accounts in ${formatCategoryLabel(activeHomeCategory)}`}</div>
-              <div class="ph-empty-sub">${activeHomeCategory === "all" ? "Tap any AI platform above or click Add Account to create your first isolated workspace." : "Tap any account's tag pill to move it into this category, or switch back to All."}</div>
-              <div class="ph-empty-actions">
-                ${activeHomeCategory !== "all" ? `<button class="ph-btn ph-btn-ghost" data-ph-cat-scope="home" data-ph-cat="all" type="button">Show All</button>` : ""}
-                <button class="ph-btn ph-btn-primary" data-ph-action="add-account" type="button">${ICON_PH_PLUS}<span>Add AI Account</span></button>
-              </div>
+              <div class="ph-empty-title">No accounts in ${formatCategoryLabel(activeHomeCategory as Exclude<PrimeCategory, "all">)}</div>
+              <div class="ph-empty-sub">To move an account here, press the category label on its card.</div>
+              <button class="ph-btn" data-ph-cat-scope="home" data-ph-cat="all" type="button">Show all accounts</button>
             </div>
           `
               : `
@@ -681,6 +642,40 @@ export function renderPrimeHomeView(
             </div>
           `
           }
+        </section>
+        `
+            : ""
+        }
+
+        <section class="ph-section">
+          <div class="ph-section-head">
+            <h2 class="ph-section-title">AI platforms</h2>
+            <button class="ph-link-btn" data-ph-action="custom-site" type="button">Add another site</button>
+          </div>
+          <div class="ph-platforms-strip">
+            ${PRIME_AI_PRESETS.map((p) => {
+              const cnt = presetCounts.get(p.id) ?? 0;
+              return `
+                <button class="ph-platform-chip ${cnt > 0 ? "has-accounts" : ""}" data-ph-launch-preset="${escapeHtml(p.id)}" title="${cnt > 0 ? `Open ${escapeHtml(p.name)}` : `Add ${escapeHtml(p.name)}`}" type="button">
+                  ${renderAiBrandSvg(p.id, "ph-chip-icon")}
+                  <span class="ph-chip-name">${escapeHtml(p.name)}</span>
+                  <span class="${cnt > 0 ? "ph-chip-count" : "ph-chip-plus"}">${cnt > 0 ? cnt : "+"}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </section>
+
+        <section class="ph-section">
+          <div class="ph-section-head"><h2 class="ph-section-title">Shortcuts</h2></div>
+          <div class="ph-actions-grid">
+            <button class="ph-action-tile" data-ph-action="goto-broadcast" type="button">${ICON_PH_BROADCAST}<span>Broadcast</span></button>
+            <button class="ph-action-tile" data-ph-action="goto-compare" type="button">${ICON_PH_COMPARE}<span>Compare</span></button>
+            <button class="ph-action-tile" data-ph-action="prompts" type="button">${ICON_PH_SPARK}<span>Prompts</span></button>
+            <button class="ph-action-tile" data-ph-action="goto-accounts" type="button">${ICON_PH_ACCOUNTS}<span>Accounts</span></button>
+            <button class="ph-action-tile" data-ph-action="theme" type="button">${ICON_PH_THEME}<span>Themes</span></button>
+            <button class="ph-action-tile" data-ph-action="lock-settings" type="button">${ICON_PH_LOCK}<span>PIN lock <span class="ph-action-state">${pinEnabled ? "On" : "Off"}</span></span></button>
+          </div>
         </section>
       </div>
     </div>
@@ -717,10 +712,10 @@ export function renderPrimeBroadcastView(
       <header class="${variant === "mobile" ? "ph-mobile-topbar" : "ph-desktop-header"}">
         <div>
           <div class="${variant === "mobile" ? "ph-app-title" : "ph-desktop-title"}">Broadcast</div>
-          <div class="${variant === "mobile" ? "ph-app-subtitle" : "ph-desktop-sub"}">Send one prompt across multiple AI accounts at once</div>
+          <div class="${variant === "mobile" ? "ph-app-subtitle" : "ph-desktop-sub"}">Send one prompt to several AI accounts at once</div>
         </div>
         <div class="ph-topbar-actions">
-          <button class="ph-btn ph-btn-ghost" data-ph-broadcast-select="all" type="button">Select All</button>
+          <button class="ph-btn ph-btn-ghost" data-ph-broadcast-select="all" type="button">Select all</button>
           <button class="ph-btn ph-btn-ghost" data-ph-broadcast-select="clear" type="button">Clear</button>
         </div>
       </header>
@@ -728,12 +723,12 @@ export function renderPrimeBroadcastView(
       <div class="ph-scroll mobile-im-scroll">
         <section class="ph-card">
           <div class="ph-section-head">
-            <span class="ph-section-title">Target Accounts (${selectedCount} selected)</span>
+            <h2 class="ph-section-title">Send to <span class="ph-section-count">${selectedCount} selected</span></h2>
             <button class="ph-link-btn" data-ph-broadcast-select="connected" type="button">Connected only</button>
           </div>
           ${
             state.accounts.length === 0
-              ? `<div class="ph-empty-inline">Add at least one AI account first to start broadcasting. <button class="ph-link-btn" data-ph-action="add-account" type="button">+ Add Account</button></div>`
+              ? `<div class="ph-empty-inline">There is no account to send to yet. <button class="ph-link-btn" data-ph-action="add-account" type="button">Add account</button></div>`
               : `
             <div class="ph-select-grid">
               ${state.accounts
@@ -748,7 +743,7 @@ export function renderPrimeBroadcastView(
                       ${brandKey ? renderAiBrandSvg(brandKey, "ph-target-icon") : `<span class="ph-brand-badge ph-brand-custom ph-target-icon">${escapeHtml((prov?.shortName || "A").slice(0, 1))}</span>`}
                       <span class="ph-target-meta">
                         <span class="ph-target-name">${escapeHtml(acc.alias)}</span>
-                        <span class="ph-target-sub">${escapeHtml(prov?.shortName || acc.providerId)} · ${native ? "Auto-send" : "Copy & Open"}</span>
+                        <span class="ph-target-sub">${escapeHtml(prov?.shortName || acc.providerId)} · ${native ? "Sends directly" : "Copy and open"}</span>
                       </span>
                       <span class="ph-check-pill">${checked ? "✓" : ""}</span>
                     </button>
@@ -762,8 +757,8 @@ export function renderPrimeBroadcastView(
 
         <section class="ph-card">
           <div class="ph-section-head">
-            <span class="ph-section-title">Prompt</span>
-            <button class="ph-link-btn" data-ph-action="prompts" type="button">Manage Templates</button>
+            <h2 class="ph-section-title">Prompt</h2>
+            <button class="ph-link-btn" data-ph-action="prompts" type="button">Manage templates</button>
           </div>
           ${
             templates.length > 0
@@ -793,11 +788,11 @@ export function renderPrimeBroadcastView(
           `
               : ""
           }
-          <textarea id="ph-broadcast-input" class="ph-textarea" rows="4" placeholder="Write one prompt to send to all selected AI accounts...">${escapeHtml(broadcastPrompt)}</textarea>
+          <textarea id="ph-broadcast-input" class="ph-textarea" rows="4" placeholder="Write one prompt for all the selected accounts...">${escapeHtml(broadcastPrompt)}</textarea>
           <div class="ph-composer-footer">
-            <span class="ph-char-hint">Native accounts send directly · Web accounts copy to clipboard for 1-tap launch</span>
+            <span class="ph-char-hint">Accounts marked "Copy and open" get the prompt copied, so you can open them and paste.</span>
             <button id="ph-broadcast-send-btn" class="ph-btn ph-btn-primary" type="button" ${broadcastRunning || selectedCount === 0 || !broadcastPrompt.trim() ? "disabled" : ""}>
-              ${ICON_PH_BROADCAST}<span>${broadcastRunning ? "Broadcasting..." : `Broadcast (${selectedCount})`}</span>
+              ${ICON_PH_BROADCAST}<span>${broadcastRunning ? "Sending..." : selectedCount > 0 ? `Send to ${plural(selectedCount, "account")}` : "Send"}</span>
             </button>
           </div>
         </section>
@@ -807,8 +802,8 @@ export function renderPrimeBroadcastView(
             ? `
           <section class="ph-card">
             <div class="ph-section-head">
-              <span class="ph-section-title">Delivery Queue (${broadcastResults.length})</span>
-              <button class="ph-link-btn" data-ph-copy-text="${escapeHtml(broadcastPrompt)}" type="button">${ICON_PH_COPY} Copy Prompt</button>
+              <h2 class="ph-section-title">Results <span class="ph-section-count">${broadcastResults.length}</span></h2>
+              <button class="ph-link-btn" data-ph-copy-text="${escapeHtml(broadcastPrompt)}" type="button">${ICON_PH_COPY} Copy prompt</button>
             </div>
             <div class="ph-result-list">
               ${broadcastResults
@@ -836,7 +831,7 @@ export function renderPrimeBroadcastView(
                         ? `<div class="ph-result-preview">${escapeHtml(r.replyPreview)}</div>`
                         : r.errorText
                           ? `<div class="ph-result-preview is-err">${escapeHtml(r.errorText)}</div>`
-                          : `<div class="ph-result-preview">Prompt copied to clipboard — tap Open to paste into this isolated session.</div>`
+                          : `<div class="ph-result-preview">Prompt copied. Open this account and paste it.</div>`
                     }
                   </div>
                   <button class="ph-btn ph-btn-sm" data-ph-broadcast-open-provider="${escapeHtml(r.providerId)}" data-ph-broadcast-open-uuid="${escapeHtml(r.uuid)}" type="button">
@@ -857,7 +852,7 @@ export function renderPrimeBroadcastView(
             ? `
           <section class="ph-card">
             <div class="ph-section-head">
-              <span class="ph-section-title">Recent Broadcasts</span>
+              <h2 class="ph-section-title">Recent broadcasts</h2>
               <button class="ph-link-btn" data-ph-broadcast-clear-history="1" type="button">Clear</button>
             </div>
             <div class="ph-history-list">
@@ -913,19 +908,19 @@ export function renderPrimeCompareView(
     <div class="ph-root ph-compare-view ph-variant-${variant}">
       <header class="${variant === "mobile" ? "ph-mobile-topbar" : "ph-desktop-header"}">
         <div>
-          <div class="${variant === "mobile" ? "ph-app-title" : "ph-desktop-title"}">Compare AI Answers</div>
-          <div class="${variant === "mobile" ? "ph-app-subtitle" : "ph-desktop-sub"}">Run one prompt across 2–4 AI accounts and compare side by side</div>
+          <div class="${variant === "mobile" ? "ph-app-title" : "ph-desktop-title"}">Compare answers</div>
+          <div class="${variant === "mobile" ? "ph-app-subtitle" : "ph-desktop-sub"}">Ask 2 to 4 accounts the same thing and read the answers side by side</div>
         </div>
       </header>
 
       <div class="ph-scroll mobile-im-scroll">
         <section class="ph-card">
           <div class="ph-section-head">
-            <span class="ph-section-title">Select 2–4 Accounts to Compare (${selectedCount}/4)</span>
+            <h2 class="ph-section-title">Accounts <span class="ph-section-count">${selectedCount} of 4</span></h2>
           </div>
           ${
             state.accounts.length < 1
-              ? `<div class="ph-empty-inline">Add AI accounts first to compare responses side by side.</div>`
+              ? `<div class="ph-empty-inline">Add an account first, then you can compare answers here.</div>`
               : `
             <div class="ph-select-grid">
               ${state.accounts
@@ -940,7 +935,7 @@ export function renderPrimeCompareView(
                       ${brandKey ? renderAiBrandSvg(brandKey, "ph-target-icon") : `<span class="ph-brand-badge ph-brand-custom ph-target-icon">${escapeHtml((prov?.shortName || "A").slice(0, 1))}</span>`}
                       <span class="ph-target-meta">
                         <span class="ph-target-name">${escapeHtml(acc.alias)}</span>
-                        <span class="ph-target-sub">${escapeHtml(prov?.shortName || acc.providerId)} · ${native ? "Live reply" : "Web capture"}</span>
+                        <span class="ph-target-sub">${escapeHtml(prov?.shortName || acc.providerId)} · ${native ? "Answers here" : "Copy and open"}</span>
                       </span>
                       <span class="ph-check-pill">${checked ? "✓" : ""}</span>
                     </button>
@@ -953,9 +948,9 @@ export function renderPrimeCompareView(
         </section>
 
         <section class="ph-card">
-          <textarea id="ph-compare-input" class="ph-textarea" rows="3" placeholder="Ask a question to compare answers side by side (e.g. Write a viral hook for my new app)...">${escapeHtml(comparePrompt)}</textarea>
+          <textarea id="ph-compare-input" class="ph-textarea" rows="3" placeholder="Ask one question, for example: write a hook for my new app">${escapeHtml(comparePrompt)}</textarea>
           <div class="ph-composer-footer">
-            <span class="ph-char-hint">Save the best side-by-side comparison straight to Notes</span>
+            <span class="ph-char-hint">You can save the comparison to Notes.</span>
             <div class="ph-footer-btns">
               ${
                 compareColumns.some((c) => c.responseText.trim().length > 0)
@@ -1013,12 +1008,12 @@ export function renderPrimeCompareView(
                     <div class="ph-compare-col-body">
                       ${
                         col.status === "running"
-                          ? `<div class="ph-compare-loading">Waiting for ${escapeHtml(col.alias)} response...</div>`
+                          ? `<div class="ph-compare-loading">Waiting for ${escapeHtml(col.alias)}...</div>`
                           : col.status === "error"
                             ? `<div class="ph-compare-err">${escapeHtml(col.errorText || "Failed to fetch response")}</div>`
                             : col.mode === "web"
                               ? `
-                                <div class="ph-compare-web-hint">Prompt copied! Tap <strong>Open</strong> to run it in ${escapeHtml(col.providerName)}, then paste its reply below to compare &amp; save:</div>
+                                <div class="ph-compare-web-hint">Prompt copied. Press <strong>Open</strong>, run it in ${escapeHtml(col.providerName)}, then paste the answer here.</div>
                                 <textarea class="ph-compare-paste" data-ph-compare-paste="${escapeHtml(col.key)}" rows="6" placeholder="Paste ${escapeHtml(col.alias)}'s answer here...">${escapeHtml(col.responseText)}</textarea>
                               `
                               : `<div class="ph-compare-answer">${escapeHtml(col.responseText || "No response yet.")}</div>`
@@ -1050,9 +1045,9 @@ export function renderPrivacyLockOverlay(): string {
   return `
     <div class="ph-lock-overlay" role="dialog" aria-modal="true" aria-label="AI Coordinator Privacy Lock">
       <div class="ph-lock-card">
-        <img src="/ai-coordinator-logo-rounded.png" alt="AI Coordinator" class="ph-lock-logo" draggable="false" />
-        <h2 class="ph-lock-title">AI Coordinator Locked</h2>
-        <p class="ph-lock-sub">Enter your 4-digit PIN to unlock your AI sessions</p>
+        ${renderFusionCore(privacyPinEntry.length / 4)}
+        <h2 class="ph-lock-title">Locked</h2>
+        <p class="ph-lock-sub">Enter your 4-digit PIN to open your accounts</p>
         <div class="ph-pin-dots">${dots}</div>
         ${privacyPinError ? `<div class="ph-pin-err">${escapeHtml(privacyPinError)}</div>` : `<div class="ph-pin-err-spacer"></div>`}
         <div class="ph-keypad">
@@ -1078,40 +1073,40 @@ export function renderPrivacyPinModal(): string {
     <div class="ph-modal-backdrop" data-ph-pin-modal-close="1" role="dialog" aria-modal="true" aria-label="Privacy Lock Settings">
       <div class="ph-modal-card" data-ph-modal-stop="1">
         <div class="ph-modal-head">
-          <div class="ph-modal-title">${ICON_PH_LOCK}<span>${isDisable ? "Privacy PIN Lock Active" : "Set 4-Digit Privacy Lock"}</span></div>
+          <div class="ph-modal-title">${ICON_PH_LOCK}<span>${isDisable ? "PIN lock is on" : "Set a 4-digit PIN"}</span></div>
           <button class="ph-icon-btn" data-ph-pin-modal-close="1" type="button" aria-label="Close">✕</button>
         </div>
         <p class="ph-modal-sub">${
           isDisable
-            ? "Your isolated AI sessions are protected by a local 4-digit PIN on launch."
-            : "Protect all your logged-in Muse, ChatGPT, Gemini, Claude & DeepSeek sessions with a local 4-digit PIN."
+            ? "AI Coordinator asks for your PIN each time it opens. The PIN stays on this device."
+            : "AI Coordinator will ask for this PIN each time it opens. The PIN stays on this device."
         }</p>
         ${
           isDisable
             ? `
           <div class="ph-modal-field">
-            <label class="ph-label" for="ph-pin-cur-input">Enter current 4-digit PIN to remove lock</label>
+            <label class="ph-label" for="ph-pin-cur-input">Current PIN</label>
             <input id="ph-pin-cur-input" class="ph-input" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="••••" value="${escapeHtml(privacyDraftPin)}" />
           </div>
           ${privacyModalError ? `<div class="ph-pin-err">${escapeHtml(privacyModalError)}</div>` : ""}
           <div class="ph-modal-actions">
-            <button id="ph-pin-lock-now-btn" class="ph-btn ph-btn-ghost" type="button">Lock Now</button>
-            <button id="ph-pin-remove-btn" class="ph-btn ph-btn-danger" type="button">Disable PIN</button>
+            <button id="ph-pin-lock-now-btn" class="ph-btn ph-btn-ghost" type="button">Lock now</button>
+            <button id="ph-pin-remove-btn" class="ph-btn ph-btn-danger" type="button">Remove PIN</button>
           </div>
         `
             : `
           <div class="ph-modal-field">
-            <label class="ph-label" for="ph-pin-new-input">New 4-digit PIN</label>
+            <label class="ph-label" for="ph-pin-new-input">New PIN</label>
             <input id="ph-pin-new-input" class="ph-input" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="••••" value="${escapeHtml(privacyDraftPin)}" />
           </div>
           <div class="ph-modal-field">
-            <label class="ph-label" for="ph-pin-confirm-input">Confirm 4-digit PIN</label>
+            <label class="ph-label" for="ph-pin-confirm-input">Repeat the PIN</label>
             <input id="ph-pin-confirm-input" class="ph-input" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="••••" value="${escapeHtml(privacyDraftConfirm)}" />
           </div>
           ${privacyModalError ? `<div class="ph-pin-err">${escapeHtml(privacyModalError)}</div>` : ""}
           <div class="ph-modal-actions">
             <button class="ph-btn ph-btn-ghost" data-ph-pin-modal-close="1" type="button">Cancel</button>
-            <button id="ph-pin-save-btn" class="ph-btn ph-btn-primary" type="button">Enable PIN Lock</button>
+            <button id="ph-pin-save-btn" class="ph-btn ph-btn-primary" type="button">Turn on PIN lock</button>
           </div>
         `
         }

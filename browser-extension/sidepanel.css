@@ -1,31 +1,33 @@
 :root {
   color-scheme: light dark;
-  --bg: #f6f7fb;
+  /* The app's own palette (src/fusion.css): star chart by day, deep space by night. */
+  --bg: #e2e9f6;
   --surface: #ffffff;
-  --surface-2: #eef1f6;
-  --border: rgba(15, 23, 42, 0.11);
-  --text: #111827;
-  --muted: #64748b;
-  --accent: #2563eb;
+  --surface-2: #e6ecf8;
+  --border: rgba(24, 44, 96, 0.16);
+  --text: #0d1630;
+  --muted: #55638a;
+  --accent: #00679f;
   --accent-text: #ffffff;
-  --danger: #dc2626;
-  --ok: #16a34a;
-  --warn: #d97706;
+  --danger: #be2038;
+  --danger-fill: #cf2f49;
+  --ok: #087049;
+  --warn: #9a4a00;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f141c;
-    --surface: #18202c;
-    --surface-2: #222d3d;
-    --border: rgba(255, 255, 255, 0.12);
-    --text: #f1f5f9;
-    --muted: #94a3b8;
-    --accent: #3b82f6;
-    --accent-text: #ffffff;
-    --danger: #ef4444;
-    --ok: #22c55e;
-    --warn: #f59e0b;
+    --bg: #060916;
+    --surface: #0c1226;
+    --surface-2: #1c274a;
+    --border: rgba(150, 178, 255, 0.2);
+    --text: #e8eefc;
+    --muted: #9aa8cc;
+    --accent: #58c4ff;
+    --accent-text: #041020;
+    --danger: #ff8093;
+    --ok: #3df0a2;
+    --warn: #ffb061;
   }
 }
 
@@ -44,6 +46,12 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
   font-size: 13px;
   line-height: 1.45;
+  accent-color: var(--accent);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 .app {
@@ -94,19 +102,19 @@ body {
 }
 
 .status-pill.is-connected {
-  background: rgba(22, 163, 74, 0.14);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
   color: var(--ok);
 }
 
 .status-pill.is-connecting,
 .status-pill.is-authenticating {
-  background: rgba(217, 119, 6, 0.16);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
   color: var(--warn);
 }
 
 .status-pill.is-disconnected,
 .status-pill.is-auth_failed {
-  background: rgba(220, 38, 38, 0.14);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
   color: var(--danger);
 }
 
@@ -114,7 +122,7 @@ body {
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
-  border-radius: 7px;
+  border-radius: 999px;
   height: 26px;
   min-width: 26px;
   padding: 0 6px;
@@ -148,7 +156,7 @@ body {
   flex: 1;
   min-width: 0;
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
@@ -177,7 +185,7 @@ body {
 .account-select {
   width: 100%;
   padding: 7px 9px;
-  border-radius: 8px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
@@ -196,7 +204,7 @@ body {
   display: inline-flex;
   background: var(--surface-2);
   padding: 2px;
-  border-radius: 8px;
+  border-radius: 999px;
 }
 
 .mode-tab {
@@ -204,7 +212,7 @@ body {
   background: transparent;
   color: var(--muted);
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: 999px;
   font-size: 12px;
   cursor: pointer;
 }
@@ -247,7 +255,7 @@ body {
   padding: 20px 14px;
   background: var(--surface);
   border: 1px dashed var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
 }
 
 .empty-title {
@@ -262,7 +270,7 @@ body {
 
 .msg {
   padding: 9px 11px;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
   word-break: break-word;
@@ -282,8 +290,8 @@ body {
 }
 
 .msg.error {
-  border-color: rgba(220, 38, 38, 0.4);
-  background: rgba(220, 38, 38, 0.08);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
   color: var(--danger);
 }
 
@@ -297,7 +305,8 @@ body {
 }
 
 .msg.user .msg-head {
-  color: rgba(255, 255, 255, 0.8);
+  color: inherit;
+  opacity: 0.85;
 }
 
 .steps-box {
@@ -325,9 +334,9 @@ body {
 .action-banner {
   margin: 0 12px 8px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 14px;
   border: 1px solid var(--warn);
-  background: rgba(217, 119, 6, 0.12);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -364,7 +373,7 @@ body {
   min-height: 48px;
   max-height: 160px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
@@ -381,7 +390,7 @@ body {
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
-  border-radius: 8px;
+  border-radius: 999px;
   padding: 5px 12px;
   font-size: 12.5px;
   font-weight: 500;
@@ -395,7 +404,7 @@ body {
 }
 
 .btn.danger {
-  background: var(--danger);
+  background: var(--danger-fill);
   color: #fff;
   border-color: transparent;
 }
@@ -410,24 +419,24 @@ body {
 }
 
 .btn.warn {
-  background: rgba(217, 119, 6, 0.16);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
   color: var(--warn);
-  border-color: rgba(217, 119, 6, 0.45);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
 }
 
 .engine-badge {
   font-size: 10.5px;
   font-weight: 700;
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--muted);
 }
 
 .engine-badge.is-cdp {
-  background: rgba(37, 99, 235, 0.14);
-  border-color: rgba(37, 99, 235, 0.35);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   color: var(--accent);
 }
 
@@ -441,7 +450,7 @@ body {
   margin-top: 8px;
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--bg);
   display: flex;
   flex-direction: column;
@@ -458,7 +467,7 @@ body {
 .clip-select {
   width: 100%;
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -492,7 +501,6 @@ body {
 .btn.mini {
   padding: 3px 8px;
   font-size: 11px;
-  border-radius: 6px;
 }
 
 .msg-head {
@@ -506,7 +514,7 @@ body {
   border: 1px solid var(--border);
   background: transparent;
   color: var(--muted);
-  border-radius: 5px;
+  border-radius: 999px;
   padding: 1px 6px;
   font-size: 10.5px;
   cursor: pointer;
@@ -528,7 +536,7 @@ body {
 
 .note-action-card {
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   font-size: 11.5px;
@@ -565,17 +573,17 @@ body {
 }
 
 .update-banner.is-info {
-  background: rgba(37, 99, 235, 0.1);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   color: var(--accent);
 }
 
 .update-banner.is-ok {
-  background: rgba(22, 163, 74, 0.12);
+  background: color-mix(in srgb, var(--ok) 12%, var(--surface));
   color: var(--ok);
 }
 
 .update-banner.is-warn {
-  background: rgba(217, 119, 6, 0.12);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
   color: var(--warn);
 }
 
@@ -593,7 +601,7 @@ body {
 
 .update-banner-btn {
   padding: 2px 7px;
-  border-radius: 5px;
+  border-radius: 999px;
   border: 1px solid currentColor;
   background: transparent;
   color: inherit;

@@ -7,9 +7,12 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.MutableContextWrapper
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -42,6 +45,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -71,6 +75,16 @@ import java.net.URLDecoder
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+
+// The bars around the page wear the app's night palette (src/fusion.css).
+private val SHELL_BACK = Color.parseColor("#060916")
+private val SHELL_BAR = Color.parseColor("#0C1226")
+private val SHELL_CARD = Color.parseColor("#121A33")
+private val SHELL_PILL = Color.parseColor("#1C274A")
+private val SHELL_LINE = Color.parseColor("#3A4770")
+private val SHELL_TEXT = Color.parseColor("#E8EEFC")
+private val SHELL_CORE = Color.parseColor("#FFD27A")
+private val SHELL_BAD = Color.parseColor("#FF8093")
 
 class AccountWebActivity : AppCompatActivity() {
 
@@ -1209,13 +1223,13 @@ class AccountWebActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AccountSessionLanguage.init(this)
-        enableEdgeToEdge()
+        enableEdgeToEdge(SystemBarStyle.dark(SHELL_BAR), SystemBarStyle.dark(SHELL_BAR))
         super.onCreate(savedInstanceState)
         AccountSessionCoordinator.attachActivity(this)
         buildNativeHierarchy()
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
 
         onBackPressedDispatcher.addCallback(
@@ -1296,9 +1310,25 @@ class AccountWebActivity : AppCompatActivity() {
         ).toInt()
     }
 
+    /** The app's pill button: 36dp to look at, the full 48dp to touch. */
+    private fun Button.asPill() {
+        val pill = GradientDrawable().apply {
+            setColor(SHELL_PILL)
+            cornerRadius = dp(18).toFloat()
+        }
+        background = RippleDrawable(
+            ColorStateList.valueOf(Color.argb(60, 255, 255, 255)),
+            InsetDrawable(pill, dp(3), dp(6), dp(3), dp(6)),
+            null,
+        )
+        stateListAnimator = null
+        setTextColor(SHELL_TEXT)
+        setPadding(dp(17), dp(6), dp(17), dp(6))
+    }
+
     private fun buildNativeHierarchy() {
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#F7F7F7"))
+            setBackgroundColor(SHELL_BACK)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1316,7 +1346,7 @@ class AccountWebActivity : AppCompatActivity() {
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#EDEDED"))
+            setBackgroundColor(SHELL_BAR)
             setPadding(dp(10), dp(6), dp(12), dp(6))
             minimumHeight = dp(52)
             layoutParams = LinearLayout.LayoutParams(
@@ -1326,6 +1356,7 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         backBtn = Button(this).apply {
+            asPill()
             textSize = 13f
             isAllCaps = false
             setOnClickListener {
@@ -1338,7 +1369,7 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         headerTitleView = TextView(this).apply {
-            setTextColor(Color.parseColor("#191919"))
+            setTextColor(SHELL_TEXT)
             textSize = 15f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -1351,6 +1382,7 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         refreshBtn = Button(this).apply {
+            asPill()
             textSize = 13f
             isAllCaps = false
             setOnClickListener {
@@ -1378,6 +1410,7 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         loadingView = ProgressBar(this).apply {
+            indeterminateTintList = ColorStateList.valueOf(SHELL_CORE)
             layoutParams = FrameLayout.LayoutParams(
                 dp(36),
                 dp(36),
@@ -1400,7 +1433,7 @@ class AccountWebActivity : AppCompatActivity() {
         popupOverlayRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(SHELL_BACK)
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1410,7 +1443,7 @@ class AccountWebActivity : AppCompatActivity() {
         val popupHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#F2F5FA"))
+            setBackgroundColor(SHELL_BAR)
             setPadding(dp(12), dp(6), dp(10), dp(6))
             minimumHeight = dp(48)
             layoutParams = LinearLayout.LayoutParams(
@@ -1421,7 +1454,7 @@ class AccountWebActivity : AppCompatActivity() {
 
         popupDomainLabel = TextView(this).apply {
             text = ""
-            setTextColor(Color.parseColor("#111827"))
+            setTextColor(SHELL_TEXT)
             textSize = 13f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -1433,6 +1466,7 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         closePopupBtn = Button(this).apply {
+            asPill()
             textSize = 12f
             isAllCaps = false
             setOnClickListener {
@@ -1461,9 +1495,9 @@ class AccountWebActivity : AppCompatActivity() {
             setPadding(dp(12), dp(8), dp(8), dp(8))
             elevation = dp(6).toFloat()
             background = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.parseColor("#CBD5E1"))
+                setColor(SHELL_CARD)
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), SHELL_LINE)
             }
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1476,7 +1510,7 @@ class AccountWebActivity : AppCompatActivity() {
 
         downloadBannerText = TextView(this).apply {
             text = ""
-            setTextColor(Color.parseColor("#111827"))
+            setTextColor(SHELL_TEXT)
             textSize = 12.5f
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -1488,32 +1522,35 @@ class AccountWebActivity : AppCompatActivity() {
         }
 
         downloadOpenBtn = Button(this).apply {
+            asPill()
             textSize = 12f
             isAllCaps = false
             visibility = View.GONE
             minWidth = 0
             minimumWidth = 0
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setPadding(dp(12), dp(4), dp(12), dp(4))
             setOnClickListener { openLastDownloadedFile() }
         }
 
         downloadDirBtn = Button(this).apply {
+            asPill()
             textSize = 12f
             isAllCaps = false
             visibility = View.GONE
             minWidth = 0
             minimumWidth = 0
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setPadding(dp(12), dp(4), dp(12), dp(4))
             setOnClickListener { openDownloadsFolder() }
         }
 
         val closeBannerBtn = Button(this).apply {
+            asPill()
             text = "✕"
             textSize = 12f
             isAllCaps = false
             minWidth = 0
             minimumWidth = 0
-            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setPadding(dp(15), dp(4), dp(15), dp(4))
             setOnClickListener { hideDownloadBanner() }
         }
 
@@ -3201,7 +3238,7 @@ class AccountWebActivity : AppCompatActivity() {
         cancelDownloadBannerTimer()
         downloadBannerText.text = text
         downloadBannerText.setTextColor(
-            Color.parseColor(if (isError) "#B91C1C" else "#111827")
+            if (isError) SHELL_BAD else SHELL_TEXT
         )
         downloadOpenBtn.visibility = if (canOpen) View.VISIBLE else View.GONE
         downloadDirBtn.visibility = if (showDir) View.VISIBLE else View.GONE

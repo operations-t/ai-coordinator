@@ -1,0 +1,764 @@
+/* ==========================================================================
+   AI Coordinator theme: nuclear + space.
+
+   One idea runs through it: a star is a fusion reactor.
+     gold    the core, and whatever is in use right now
+     blue    Cherenkov light: orbits, glow, and (as the default accent) actions
+     green   connected, quota left
+     amber   needs attention
+     circle  one AI
+     hexagon a group of AIs (a fuel assembly)
+
+   Loaded last. It sets every colour variable the older stylesheets read, then
+   re-skins the few places where they used fixed colours. Layout stays in
+   styles.css and prime_hub.css. --primary, --primary-hover, --primary-soft and
+   --on-primary are set from TypeScript (accent.ts) because people can choose
+   their own accent; the values here only cover the moment before that runs.
+   ========================================================================== */
+
+/* --- Fonts (bundled: the app must look right offline) --------------------- */
+
+@font-face {
+  font-family: "Michroma";
+  src: url("@fontsource/michroma/files/michroma-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* B612 was drawn for aircraft cockpit displays. Its round brackets are nearly
+   square, so "(3)" reads as "[3]"; leaving them out of the range makes the
+   browser take those two characters from the next font in the list. */
+@font-face {
+  font-family: "B612";
+  src: url("@fontsource/b612/files/b612-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0-27, U+2A-10FFFF;
+}
+
+@font-face {
+  font-family: "B612";
+  src: url("@fontsource/b612/files/b612-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0-27, U+2A-10FFFF;
+}
+
+:root {
+  --fx-sans: "B612", "Nirmala UI", "Noto Sans Bengali", "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --fx-display: "Michroma", "B612", "Nirmala UI", "Noto Sans Bengali", system-ui, sans-serif;
+  --fx-mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, "Roboto Mono", monospace;
+  /* Solid status colours that carry white text; the same in both themes. */
+  --fx-live-fill: #0a7a50;
+  --fx-warn-fill: #a85500;
+  --fx-bad-fill: #cf2f49;
+}
+
+/* --- Palette -------------------------------------------------------------- */
+
+/* Nightside: reactor light in deep space. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --fx-void: #060916;
+  --fx-hull: #0c1226;
+  --fx-hull-2: #121a33;
+  --fx-hull-3: #1c274a;
+  --fx-well: #070b1a;
+  --fx-panel: rgba(12, 18, 38, 0.9);
+  --fx-line: rgba(150, 178, 255, 0.14);
+  --fx-line-2: rgba(150, 178, 255, 0.3);
+  --fx-text: #e8eefc;
+  --fx-sub: #aab7d8;
+  --fx-mute: #8e9cc2;
+  --fx-star: #ffd27a;
+  --fx-star-text: #ffd27a;
+  --fx-pool: #58c4ff;
+  --fx-live: #3df0a2;
+  --fx-warn: #ffb061;
+  --fx-bad: #ff8093;
+  --fx-gold-0: #ffe2a0;
+  --fx-gold-1: #ffcf70;
+  --fx-gold-2: #f3b646;
+  --fx-gold-3: #dd992c;
+  --fx-gold-edge: rgba(255, 240, 205, 0.5);
+  --fx-scrim: rgba(3, 5, 14, 0.7);
+  --fx-shadow: 0 10px 34px rgba(2, 4, 14, 0.45);
+  --fx-shadow-high: 0 24px 70px rgba(0, 1, 8, 0.7);
+  --primary: #58c4ff;
+  --primary-hover: #73ceff;
+  --primary-soft: rgba(88, 196, 255, 0.14);
+  --on-primary: #041020;
+}
+
+/* Dayside: the same instrument printed as a star chart. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --fx-void: #e2e9f6;
+  --fx-hull: #ffffff;
+  --fx-hull-2: #f5f8fd;
+  --fx-hull-3: #e6ecf8;
+  --fx-well: #f5f8fd;
+  --fx-panel: rgba(255, 255, 255, 0.92);
+  --fx-line: rgba(24, 44, 96, 0.13);
+  --fx-line-2: rgba(24, 44, 96, 0.28);
+  --fx-text: #0d1630;
+  --fx-sub: #3f4e75;
+  --fx-mute: #55638a;
+  --fx-star: #e8a61c;
+  --fx-star-text: #855200;
+  --fx-pool: #3f97ea;
+  --fx-live: #087049;
+  --fx-warn: #9a4a00;
+  --fx-bad: #be2038;
+  --fx-gold-0: #ffd66e;
+  --fx-gold-1: #f6c03e;
+  --fx-gold-2: #e9aa24;
+  --fx-gold-3: #d59312;
+  --fx-gold-edge: rgba(120, 72, 0, 0.38);
+  --fx-scrim: rgba(20, 32, 70, 0.42);
+  --fx-shadow: 0 8px 26px rgba(24, 44, 96, 0.1);
+  --fx-shadow-high: 0 22px 60px rgba(24, 44, 96, 0.26);
+  --primary: #00679f;
+  --primary-hover: #01598b;
+  --primary-soft: rgba(0, 103, 159, 0.14);
+  --on-primary: #ffffff;
+}
+
+/* --- Bridge: the names the older stylesheets use -------------------------- */
+
+:root[data-theme] {
+  --rail-bg: var(--fx-hull-2);
+  --rail-hover: var(--fx-hull-3);
+  --rail-active: var(--fx-tint);
+  --list-bg: var(--fx-hull);
+  --stage-bg: var(--fx-well);
+  --card-hover: var(--fx-hull-2);
+  --card-active: var(--fx-tint);
+  --card-active-border: color-mix(in srgb, var(--primary) 50%, transparent);
+  --border: var(--fx-line);
+  --border-strong: var(--fx-line-2);
+  --text-main: var(--fx-text);
+  --text-sub: var(--fx-sub);
+  --text-muted: var(--fx-mute);
+  --online: var(--fx-live);
+  --danger: var(--fx-bad);
+  --danger-hover: color-mix(in srgb, var(--fx-bad) 84%, var(--fx-text));
+  --danger-soft: color-mix(in srgb, var(--fx-bad) 13%, transparent);
+  --warn-bg: color-mix(in srgb, var(--fx-warn) 12%, transparent);
+  --warn-border: color-mix(in srgb, var(--fx-warn) 42%, transparent);
+  --warn-text: var(--fx-warn);
+  --bg: var(--fx-void);
+  --bg-soft: var(--fx-hull-2);
+  --surface: var(--fx-hull);
+  --card-bg: var(--fx-hull);
+  --panel-bg: var(--fx-hull-2);
+  --text: var(--fx-text);
+  --text-primary: var(--fx-text);
+  --text-secondary: var(--fx-sub);
+  --muted: var(--fx-mute);
+  --accent: var(--primary);
+  --accent-soft: var(--primary-soft);
+  --bg-card: var(--fx-hull);
+  --bg-panel: var(--fx-hull-2);
+  --bg-surface: var(--fx-hull-2);
+  --surface-alt: var(--fx-hull-3);
+  --border-subtle: var(--fx-line);
+  --hover-bg: color-mix(in srgb, var(--fx-mute) 14%, transparent);
+
+  --glass-surface: var(--fx-panel);
+  --glass-surface-strong: var(--fx-hull);
+  --glass-border: var(--fx-line);
+  --glass-inner-border: var(--fx-line);
+  --glass-highlight: 0 0 transparent;
+  --glass-shadow: var(--fx-shadow);
+  --glass-modal-shadow: var(--fx-shadow-high);
+  --lg-item-bg: color-mix(in srgb, var(--fx-hull-3) 42%, transparent);
+  --lg-item-hover: color-mix(in srgb, var(--fx-hull-3) 85%, transparent);
+  --lg-lens-bg: var(--fx-tint);
+  --lg-lens-border: color-mix(in srgb, var(--primary) 50%, transparent);
+  --lg-lens-shadow: none;
+
+  --wx-rail-bg: var(--fx-panel);
+  --wx-rail-icon: var(--fx-sub);
+  --wx-rail-hover: var(--lg-item-hover);
+  --wx-rail-hover-text: var(--fx-text);
+  --wx-rail-active: var(--primary);
+  --wx-rail-divider: var(--fx-line);
+  --wx-list-bg: transparent;
+  --wx-list-hover: var(--lg-item-hover);
+  --wx-list-active: var(--fx-tint);
+  --wx-stage-bg: transparent;
+  --wx-header-bg: transparent;
+  --wx-drawer-bg: transparent;
+  --wx-composer-bg: transparent;
+  --wx-card-bg: var(--fx-hull-2);
+  --wx-input-bg: var(--fx-well);
+  --wx-border: var(--fx-line);
+  --wx-bubble-user: var(--fx-bubble-me);
+  --wx-bubble-user-text: var(--fx-text);
+  --wx-bubble-ai: var(--fx-hull-2);
+  --wx-accent: var(--primary);
+  --wx-accent-hover: var(--primary-hover);
+  --wx-text: var(--fx-text);
+  --wx-text-sub: var(--fx-sub);
+  --wx-text-muted: var(--fx-mute);
+
+  --lg-mob-card-bg: var(--fx-panel);
+  --lg-mob-card-hover: var(--fx-hull-2);
+  --lg-mob-card-shadow: none;
+  --wx-mob-bg: transparent;
+  --wx-mob-bar: transparent;
+  --wx-mob-surface: var(--fx-panel);
+  --wx-mob-hover: var(--fx-hull-2);
+  --wx-mob-active: var(--fx-tint);
+  --wx-mob-divider: var(--fx-line);
+  --wx-mob-search-bg: var(--fx-well);
+  --wx-mob-text: var(--fx-text);
+  --wx-mob-sub: var(--fx-sub);
+  --wx-mob-muted: var(--fx-mute);
+  --wx-mob-accent: var(--primary);
+  --wx-mob-bubble-ai: var(--fx-panel);
+  --wx-mob-bubble-user: var(--fx-bubble-me);
+  --wx-mob-bubble-user-text: var(--fx-text);
+  --wx-mob-composer-bg: var(--fx-panel);
+}
+
+:root[data-theme="dark"] {
+  --fx-tint: color-mix(in srgb, var(--primary) 19%, var(--fx-hull));
+  --fx-bubble-me: color-mix(in srgb, var(--primary) 26%, var(--fx-hull));
+}
+
+:root[data-theme="light"] {
+  --fx-tint: color-mix(in srgb, var(--primary) 13%, var(--fx-hull));
+  --fx-bubble-me: color-mix(in srgb, var(--primary) 15%, var(--fx-hull));
+}
+
+/* --- Ground --------------------------------------------------------------- */
+
+/* The sky (#cosmos) is behind everything, so the shells stay clear. */
+:root[data-theme] .desktop-shell.wx-desktop,
+:root[data-theme] .wx-mobile {
+  background: transparent;
+}
+
+:root[data-theme] {
+  background: var(--fx-void);
+}
+
+/* Set on body too: a hot update can run inside the start page of an older
+   install, whose own styles would otherwise show through. */
+:root[data-theme],
+:root[data-theme] body {
+  color: var(--fx-text);
+  font-family: var(--fx-sans);
+}
+
+:root[data-theme] body,
+:root[data-theme] #app {
+  background: transparent;
+}
+
+/* The star field sits behind everything; see cosmos.ts. */
+#cosmos {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+:root[data-perf-mode="true"] #cosmos {
+  display: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--fx-mono);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--primary) 38%, transparent);
+}
+
+::placeholder {
+  color: var(--fx-mute);
+  opacity: 1;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--fx-line-2) transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
+/* --- Display type: only the name of the app and the name of a page --------- */
+
+.glass-topbar-title,
+.mobile-im-title,
+.wx-mobile .wx-mob-header .mobile-im-title,
+.modal-title,
+.settings-nav-title,
+.placeholder-title {
+  font-family: var(--fx-display);
+  font-weight: 400;
+}
+
+.glass-topbar-title {
+  font-size: 12.5px;
+}
+
+.wx-mobile .wx-mob-header .mobile-im-title,
+.modal-title,
+.settings-nav-title,
+.placeholder-title {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* --- Shell ---------------------------------------------------------------- */
+
+.wx-desktop .wx-rail,
+.wx-desktop .wx-middle-col,
+.wx-desktop .wx-split-social-list-col,
+.wx-desktop .wx-stage,
+.wx-desktop .wx-split-social-pane,
+.wx-desktop .glass-topbar,
+.wx-desktop .glass-split-left-card {
+  border-radius: 18px;
+}
+
+/* Hub, Broadcast and Compare have no panel: their cards float in the sky. */
+.wx-desktop .wx-stage.is-open-sky {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.glass-topbar-brand-img {
+  width: 26px;
+  height: 26px;
+}
+
+.glass-icon-pill,
+.lg-dock-pager-btn,
+.wx-rail-dock-toggle {
+  border-radius: 999px;
+}
+
+.lg-topbar-chip {
+  background: transparent;
+}
+
+.lg-topbar-chip.active {
+  font-weight: 700;
+}
+
+/* Rail: a round tile is one AI. */
+.lg-dock-rail .wx-rail-btn,
+.lg-dock-rail .wx-rail-util-btn,
+.lg-dock-rail .lg-lens,
+.lg-dock-rail .lg-lens-tail {
+  border-radius: 14px;
+}
+
+.lg-dock-app-tile {
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.lg-dock-app-tile.ai-prov {
+  border: none;
+  background: var(--fx-hull-3);
+}
+
+.lg-dock-app-tile.social-all {
+  background: var(--fx-hull-3);
+  color: var(--fx-text);
+}
+
+.lg-dock-app-tile.ext-api {
+  border: 1.5px solid var(--fx-line-2);
+  background: var(--fx-hull-3);
+  color: var(--fx-text);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.lg-dock-dot,
+.wx-badge-dot {
+  border-color: var(--fx-hull);
+}
+
+/* --- Faces ---------------------------------------------------------------- */
+
+.wx-chat-avatar,
+.wx-contact-avatar,
+.wx-drawer-grid-avatar,
+.avatar,
+.avatar-photo,
+.wx-avatar-img,
+.chat-user-avatar,
+.group-msg-avatar-btn {
+  border-radius: 50%;
+}
+
+/* The platform's logo, cut to a circle. */
+.wx-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+/* A rim, so that a white or dark logo stays round on a card of its own colour. */
+.wx-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--fx-line-2);
+}
+
+.wx-gg-cell .wx-face::after {
+  box-shadow: none;
+}
+
+.wx-face-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(var(--zoom, 1));
+}
+
+/* Logos drawn without their own ground need some air inside the circle. */
+img.wx-face-logo:not(.full-bleed) {
+  padding: 20%;
+  object-fit: contain;
+}
+
+/* The logo in the Hub's own style, or the initial of a site that has no logo. */
+.wx-face-logo.ph-brand-badge,
+.wx-face-logo.group-provider-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.avatar.has-logo {
+  overflow: hidden;
+  background: var(--fx-hull-3);
+  color: var(--fx-text);
+}
+
+/* Me: the colour of my own bubbles. */
+.chat-user-avatar {
+  background: var(--fx-bubble-me);
+  color: var(--fx-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 34%, transparent);
+}
+
+/* A hexagon is a group of AIs: one fuel assembly, its rods the members. */
+.wx-group-avatar-wrap,
+.wx-mobile .wx-mob-chat-row .wx-group-avatar-wrap {
+  border-radius: 0;
+  background: none;
+}
+
+.wx-group-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 12%;
+  border-radius: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fx-star) 34%, var(--fx-hull-3)), var(--fx-hull-3));
+  clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0 50%);
+}
+
+.wx-gg-cell {
+  width: 44%;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.wx-group-grid.count-1 .wx-gg-cell {
+  width: 62%;
+}
+
+/* --- Controls ------------------------------------------------------------- */
+
+.btn,
+.mini-btn {
+  border-color: var(--fx-line-2);
+  background: transparent;
+  color: var(--fx-text);
+}
+
+.btn:hover:not(:disabled),
+.mini-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.btn.primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.btn.primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--primary-hover);
+}
+
+.btn.danger {
+  border-color: var(--fx-bad);
+  background: transparent;
+  color: var(--fx-bad);
+}
+
+.btn.danger:hover:not(:disabled) {
+  border-color: var(--fx-bad);
+  background: var(--danger-soft);
+}
+
+.modal-input,
+.modal-textarea,
+.composer-input-box,
+.wx-search-box,
+.wx-mobile .wx-mob-search-bar {
+  border: 1px solid var(--fx-line-2);
+  background: var(--fx-well);
+  color: var(--fx-text);
+}
+
+.modal-input,
+.modal-textarea {
+  border-radius: 12px;
+}
+
+.wx-search-box {
+  border-radius: 999px;
+}
+
+.wx-search-box:focus-within,
+.wx-mobile .wx-mob-search-bar:focus-within {
+  border-color: var(--primary);
+}
+
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  border: 1.5px solid var(--fx-mute);
+  border-radius: 6px;
+  background: var(--fx-well);
+  cursor: pointer;
+}
+
+input[type="checkbox"]::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--on-primary);
+  clip-path: polygon(13% 52%, 25% 40%, 42% 57%, 75% 21%, 87% 33%, 42% 81%);
+  opacity: 0;
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+input[type="checkbox"]:checked::before {
+  opacity: 1;
+}
+
+input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.wx-plus-btn,
+.wx-toolbar-chip,
+.workflow-mode-group.compact,
+.workflow-hops-group.compact,
+.workflow-mode-group.compact .workflow-mode-btn,
+.workflow-hops-group.compact .workflow-hop-btn {
+  border-radius: 999px;
+}
+
+/* One line, however long the hint is. */
+textarea::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modal-input:focus,
+.modal-textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+/* --- Chat ----------------------------------------------------------------- */
+
+.group-bubble,
+.wx-desktop .group-bubble,
+.wx-mobile .group-msg .group-bubble {
+  border: 1px solid var(--fx-line);
+  border-radius: 18px;
+  box-shadow: none;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.wx-desktop .group-bubble.assistant {
+  border-color: var(--fx-line);
+  border-top-left-radius: 6px;
+  background: var(--fx-hull-2);
+  box-shadow: none;
+}
+
+.group-bubble.user,
+.wx-desktop .group-bubble.user,
+.wx-mobile .group-msg.user .group-bubble {
+  border-color: color-mix(in srgb, var(--primary) 34%, transparent);
+  border-top-right-radius: 6px;
+  background: var(--fx-bubble-me);
+  box-shadow: none;
+  color: var(--fx-text);
+}
+
+/* Inside my own bubble the text is normal text again, not white on blue. */
+.group-bubble.user .group-msg-quote-ref {
+  border-left-color: var(--primary);
+  background: color-mix(in srgb, var(--fx-text) 8%, transparent);
+  color: var(--fx-sub);
+}
+
+.group-bubble.user .md-inline-code {
+  background: color-mix(in srgb, var(--fx-text) 10%, transparent);
+}
+
+.group-bubble.user .md-link,
+.group-bubble.user .group-media-thumb-wrap .mini-link-btn {
+  color: var(--primary);
+}
+
+.wx-desktop .group-input-row {
+  border-color: var(--fx-line-2);
+  border-radius: 18px;
+  background: var(--fx-well);
+  box-shadow: none;
+}
+
+.wx-desktop .group-input-row:focus-within,
+.composer-input-box:focus-within {
+  border-color: var(--primary);
+}
+
+/* One outline, not two: on the desktop the whole row is the field. */
+.wx-desktop .composer-input-box,
+.wx-desktop .composer-input-box:focus-within {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* --- Opening an account: its logo is the core while the ring turns --------- */
+
+.right-placeholder,
+.stage-card {
+  background: transparent;
+}
+
+.stage-logo-orbit {
+  width: 132px;
+  height: 132px;
+}
+
+.stage-logo-tile {
+  border: none;
+  border-radius: 50%;
+  background: var(--fx-hull-3);
+  box-shadow: 0 0 34px 4px color-mix(in srgb, var(--fx-pool) 45%, transparent);
+}
+
+/* --- Dialogs -------------------------------------------------------------- */
+
+.wx-desktop > .inline-modal,
+.wx-mobile .inline-modal:not(.direct-fullscreen-overlay) {
+  background: var(--fx-scrim);
+}
+
+.wx-desktop > .inline-modal .modal-card,
+.wx-mobile .inline-modal:not(.direct-fullscreen-overlay) .modal-card,
+:root[data-platform="android"] .wx-mobile .inline-modal:not(.direct-fullscreen-overlay) .modal-card {
+  border-color: var(--fx-line-2);
+  background: var(--fx-hull);
+}
+
+.wx-desktop > .inline-modal .modal-card {
+  border-radius: 18px;
+}
+
+/* --- Mobile --------------------------------------------------------------- */
+
+.wx-mobile .direct-fullscreen-overlay,
+.wx-mobile .direct-fullscreen-overlay .cue-direct-modal {
+  background: var(--fx-void);
+}
+
+/* --- QR codes stay black on white so that cameras can read them ------------ */
+
+.xiaodou-qr-box,
+.sync-qr-box,
+.community-qr-frame,
+.im-qr-box img,
+.media-preview-pdf,
+.media-preview-pdf-page-img {
+  background: #ffffff;
+}
