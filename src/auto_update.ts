@@ -81,10 +81,13 @@ function showBanner(result: UpdateCheckResult): void {
   const banner = document.createElement("div");
   banner.id = "hq-update-banner";
   banner.setAttribute("role", "alert");
+  // On a phone it sits above the bottom bar instead of on top of it.
+  const bottom = window.innerWidth < 720 ? "calc(env(safe-area-inset-bottom, 0px) + 88px)" : "16px";
   banner.style.cssText =
-    "position:fixed;right:16px;bottom:16px;z-index:99999;max-width:min(360px,calc(100vw - 32px));" +
-    "background:#111827;color:#f9fafb;border:1px solid #374151;border-radius:14px;" +
-    "padding:14px 16px;box-shadow:0 16px 40px rgba(0,0,0,.45);font:14px/1.45 system-ui,sans-serif";
+    `position:fixed;right:16px;bottom:${bottom};z-index:99999;` +
+    "max-width:min(360px,calc(100vw - 32px));" +
+    "background:var(--fx-hull);color:var(--fx-text);border:1px solid var(--fx-line-2);border-radius:18px;" +
+    "padding:14px 16px;box-shadow:var(--fx-shadow-high);font-size:14px;line-height:1.45";
 
   const title = document.createElement("div");
   title.textContent = result.forceUpdateRequired
@@ -116,10 +119,10 @@ function showBanner(result: UpdateCheckResult): void {
         : (bn ? "নতুন কী আছে:\n" : "What's new:\n") +
           (result.releaseNotes.trim().slice(0, 240) ||
             `You are on ${result.currentVersion}. Update now to get the latest fixes.`);
-  body.style.cssText = "margin-top:4px;color:#d1d5db;white-space:pre-wrap;word-break:break-word";
+  body.style.cssText = "margin-top:4px;color:var(--fx-sub);white-space:pre-wrap;word-break:break-word";
 
   const status = document.createElement("div");
-  status.style.cssText = "margin-top:8px;color:#93c5fd;min-height:1.2em";
+  status.style.cssText = "margin-top:8px;color:var(--primary);min-height:1.2em";
 
   const row = document.createElement("div");
   row.style.cssText = "display:flex;gap:8px;margin-top:10px";
@@ -134,14 +137,14 @@ function showBanner(result: UpdateCheckResult): void {
       ? "Update now"
       : "View release";
   updateBtn.style.cssText =
-    "flex:1;background:#2563eb;color:#fff;border:0;border-radius:9px;padding:9px 12px;font-weight:600;cursor:pointer";
+    "flex:1;background:var(--primary);color:var(--on-primary);border:0;border-radius:999px;padding:9px 14px;font-weight:700;cursor:pointer";
 
   const laterBtn = document.createElement("button");
   laterBtn.type = "button";
   laterBtn.textContent = bn ? "পরে" : "Later";
   if (result.forceUpdateRequired) laterBtn.style.display = "none";
   laterBtn.style.cssText =
-    "background:transparent;color:#d1d5db;border:1px solid #4b5563;border-radius:9px;padding:9px 12px;cursor:pointer";
+    "background:transparent;color:var(--fx-text);border:1px solid var(--fx-line-2);border-radius:999px;padding:9px 14px;cursor:pointer";
   laterBtn.addEventListener("click", () => {
     snooze(version);
     bannerShownFor = null;
