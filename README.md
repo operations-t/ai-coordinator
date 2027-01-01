@@ -1,37 +1,43 @@
 <div align="center">
 
-<img src="public/logos/app-logo.svg" alt="AI Coordinator reactor-core logo" width="160" />
+<img src="public/logos/app-logo.svg" alt="AI Coordinator logo: six gold fuel cells around a bright star, with one planet in orbit" width="160" />
 
 # AI Coordinator
 
-### ⚛️ The nuclear reactor console for every AI account you own.
+### ⚛️ Every AI account you own, in orbit around one core.
 
 [![Latest release](https://img.shields.io/github/v/release/operations-t/ai-coordinator)](https://github.com/operations-t/ai-coordinator/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/operations-t/ai-coordinator/total)](https://github.com/operations-t/ai-coordinator/releases)
 [![License](https://img.shields.io/github/license/operations-t/ai-coordinator)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/operations-t/ai-coordinator?style=social)](https://github.com/operations-t/ai-coordinator/stargazers)
-![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android-39ffa0)
-![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202%20%2B%20Rust-22e6ff)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android-f3b646)
+![Built with Tauri](https://img.shields.io/badge/built%20with-Tauri%202%20%2B%20Rust-3fa9f5)
 
-**Muse, ChatGPT, Gemini, Claude and more — every account in one futuristic reactor console, with group chat, a manager AI, PC control and sync. No browser-tab chaos.**
+**Muse, ChatGPT, Gemini, Claude and more — every account in one place, with group chat, a manager AI, PC control and sync. No browser-tab chaos.**
 
 [**⬇️ Download the latest release**](https://github.com/operations-t/ai-coordinator/releases/latest) · [All releases](https://github.com/operations-t/ai-coordinator/releases) · [Report an issue](https://github.com/operations-t/ai-coordinator/issues)
 
-<sub>Free & open source (Apache-2.0) · Tauri 2 + Rust + TypeScript · Nuclear reactor design</sub>
+<sub>Free & open source (Apache-2.0) · Tauri 2 + Rust + TypeScript · Nuclear + space design</sub>
 
 </div>
 
 ---
 
-## ⚛️ Nuclear design
+## ⚛️ Nuclear meets space
 
-AI Coordinator wears a futuristic **nuclear reactor** interface: deep
-reactor-black surfaces, neon reactor-green and cyan glow, amber warning
-accents, a fine grid + scanline backdrop, angular clipped panels,
-monospace technical headings, pulsing status lights and a reactor-core
-atom logo. The theme lives in [`src/nuclear.css`](src/nuclear.css) and is
-forced in both light and dark settings so the console always looks like
-one system.
+A star is a fusion reactor, and the whole design follows from that. On the
+Hub your current account burns as the core, inside a ring of gold fuel
+cells, and the other accounts circle it like planets. Behind the app the
+fuel lattice of a reactor rises and breaks up into stars.
+
+Colours mean something: gold is the core, blue is for things you can press,
+green is connected, amber needs attention and red is danger. There is a dark
+theme (the default) and a light one, and under **Settings → Appearance** you
+can change the accent colour or switch motion and effects off.
+
+The theme lives in [`src/fusion.css`](src/fusion.css), the sky in
+[`src/cosmos.ts`](src/cosmos.ts) and the orbits in
+[`src/orbit_map.ts`](src/orbit_map.ts).
 
 ## ✨ Features
 
@@ -107,8 +113,8 @@ Android: `npm run tauri android build` (Tauri Android toolchain).
 App icons and bundled binary assets are **generated at build time** from
 [`scripts/ai-coordinator-icons.json`](scripts/ai-coordinator-icons.json) by
 `scripts/generate-icons.mjs` (runs automatically in `npm run dev` /
-`npm run build`), so the repo stays text-only. Regenerate the nuclear icon
-set itself with `python3 scripts/generate-nuclear-icons.py` (Pillow).
+`npm run build`), so the repo stays text-only. Regenerate the logo and the
+icon set with `python3 scripts/generate-app-icons.py` (needs Pillow).
 
 Before every push: `cargo check` in `src-tauri/` and `npm run build` must
 pass (see [`AGENTS.md`](AGENTS.md)).

@@ -1362,17 +1362,14 @@ async fn set_app_language(
 
   #[cfg(desktop)]
   {
-    let (toggle, quit, tooltip) = if english {
-      ("Show / Hide Window", "Quit AI Coordinator", "AI Coordinator — Reactor Console")
+    let (toggle, quit) = if english {
+      ("Show / Hide Window", "Quit AI Coordinator")
     } else {
-      ("উইন্ডো দেখান / লুকান", "AI Coordinator বন্ধ করুন", "AI Coordinator — Reactor Console")
+      ("উইন্ডো দেখান / লুকান", "AI Coordinator বন্ধ করুন")
     };
     let items = app.state::<TrayItems>();
     items.toggle.set_text(toggle).map_err(|err| err.to_string())?;
     items.quit.set_text(quit).map_err(|err| err.to_string())?;
-    if let Some(tray) = app.tray_by_id("main-tray") {
-      tray.set_tooltip(Some(tooltip)).map_err(|err| err.to_string())?;
-    }
   }
 
   #[cfg(mobile)]
@@ -3781,7 +3778,7 @@ pub fn run() {
         let _tray = TrayIconBuilder::with_id("main-tray")
           .icon(tray_icon)
           .menu(&tray_menu)
-          .tooltip("AI Coordinator · AI AssistantAccountSwitch")
+          .tooltip("AI Coordinator")
           .show_menu_on_left_click(false)
           .on_menu_event(move |app_handle, event| match event.id().as_ref() {
             "tray_toggle" => SessionManager::toggle_main_window(app_handle),
