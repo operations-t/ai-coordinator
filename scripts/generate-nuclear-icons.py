@@ -90,9 +90,14 @@ ROUND.putalpha(mask)
 FG = atom_layer(scale=0.72)  # android adaptive foreground (transparent)
 
 
-def png(img, size):
+def png(img, size, rgba=False):
     buf = io.BytesIO()
-    img.resize((size, size), Image.LANCZOS).quantize(colors=256, method=Image.FASTOCTREE).save(buf, "PNG", optimize=True)
+    im = img.resize((size, size), Image.LANCZOS)
+    if rgba:
+        # Tauri requires RGBA PNG icons; do not quantize to palette mode.
+        im.convert("RGBA").save(buf, "PNG", optimize=True)
+    else:
+        im.quantize(colors=256, method=Image.FASTOCTREE).save(buf, "PNG", optimize=True)
     return buf.getvalue()
 
 
@@ -133,7 +138,7 @@ for name, size in [("32x32", 32), ("64x64", 64), ("128x128", 128), ("128x128@2x"
                    ("Square89x89Logo", 89), ("Square107x107Logo", 107), ("Square142x142Logo", 142),
                    ("Square150x150Logo", 150), ("Square284x284Logo", 284), ("Square310x310Logo", 310),
                    ("StoreLogo", 50), ("icon", 512)]:
-    add(f"src-tauri/icons/{name}.png", png(FULL, size))
+    add(f"src-tauri/icons/{name}.png", png(FULL, size, rgba=name in ("32x32","128x128","128x128@2x")))
 add("src-tauri/icons/icon.ico", ico())
 add("src-tauri/icons/icon.icns", icns())
 for dpi, size, fg in [("mdpi", 48, 108), ("hdpi", 72, 162), ("xhdpi", 96, 216),
